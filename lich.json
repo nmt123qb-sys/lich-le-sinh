@@ -6,15 +6,6 @@
     {
       "thu": "Thứ 2 (14/12)",
       "A": [
-        "Phạm Tiến Sĩ"
-      ],
-      "B": [
-        "Đinh Gia Huy"
-      ]
-    },
-    {
-      "thu": "Thứ 3 (15/12)",
-      "A": [
         "Mai Trọng Tấn"
       ],
       "B": [
@@ -22,18 +13,27 @@
       ]
     },
     {
-      "thu": "Thứ 4 (16/12)",
+      "thu": "Thứ 3 (15/12)",
       "A": [
-        "Cao Ngọc Duy"
+        "Nguyễn Minh Triều"
       ],
       "B": [
         "Nguyễn Việt Anh"
       ]
     },
     {
+      "thu": "Thứ 4 (16/12)",
+      "A": [
+        "Phạm Tiến Sĩ"
+      ],
+      "B": [
+        "Cao Lưu Tuấn Anh"
+      ]
+    },
+    {
       "thu": "Thứ 5 (17/12)",
       "A": [
-        "Mai Trọng Tấn"
+        "Cao Ngọc Duy"
       ],
       "B": [
         "Nguyễn Việt Anh"
@@ -42,31 +42,32 @@
     {
       "thu": "Thứ 6 (18/12)",
       "A": [
-        "Nguyễn Minh Triều"
+        "Mai Trọng Tấn"
       ],
       "B": [
-        "Cao Lưu Tuấn Anh"
+        "Nguyễn Việt Anh"
       ]
     },
     {
       "thu": "Thứ 7 (19/12)",
       "A": [
         "Nguyễn Minh Triều",
-        "Cao Ngọc Duy"
+        "Mai Trọng Tấn"
       ],
       "B": [
         "Trương Thành Đạt",
-        "Cao Lưu Tuấn Anh"
+        "Đinh Gia Huy"
       ]
     },
     {
       "thu": "Chủ nhật (20/12)",
       "A": [
-        "Phạm Tiến Sĩ",
-        "Cao Ngọc Duy"
+        "Cao Ngọc Duy",
+        "Phạm Tiến Sĩ"
       ],
       "B": [
-        "Đinh Gia Huy"
+        "Nguyễn Việt Anh",
+        "Cao Lưu Tuấn Anh"
       ]
     }
   ]
