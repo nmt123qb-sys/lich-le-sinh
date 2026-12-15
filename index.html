@@ -10,8 +10,6 @@
     th { background: #f0f0f0; }
     button { padding: 8px 16px; font-size: 16px; cursor: pointer; margin-right: 8px; margin-top: 8px; }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 </head>
 <body>
   <div id="noi-dung">
@@ -45,7 +43,36 @@ fetch('lich.json?' + Date.now())
       tr.append(tdNgay, tdNguoi);
       bang.appendChild(tr);
     });
+  })
+  .catch(() => alert('Không đọc được lich.json'));
+
+// Nạp thư viện từ nhiều nguồn, thử lần lượt cho đến khi được
+function napThuVien(urls, tenBien) {
+  return new Promise((resolve, reject) => {
+    if (window[tenBien]) return resolve(window[tenBien]);
+    let i = 0;
+    const thu = () => {
+      if (i >= urls.length) return reject(new Error('Không tải được thư viện ' + tenBien));
+      const s = document.createElement('script');
+      s.src = urls[i++];
+      s.onload = () => (window[tenBien] ? resolve(window[tenBien]) : thu());
+      s.onerror = thu;
+      document.head.appendChild(s);
+    };
+    thu();
   });
+}
+
+const URL_DOCX = [
+  'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
+  'https://cdn.jsdelivr.net/npm/docx@8.5.0/dist/index.iife.js',
+  'https://unpkg.com/docx@8.5.0/build/index.umd.js',
+  'https://unpkg.com/docx@8.5.0/dist/index.iife.js',
+];
+const URL_H2C = [
+  'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+  'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js',
+];
 
 function taiCSV() {
   const a = document.createElement('a');
@@ -56,44 +83,55 @@ function taiCSV() {
 
 async function taiWord() {
   if (!duLieu) return alert('Chưa có dữ liệu lịch');
-  const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType } = docx;
+  try {
+    const docx = await napThuVien(URL_DOCX, 'docx');
+    const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType } = docx;
 
-  const dong = [
-    new TableRow({ children: [
-      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Ngày', bold: true })] })] }),
-      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Người phụ trách', bold: true })] })] }),
-    ]}),
-    ...duLieu.ngay.map(n => new TableRow({ children: [
-      new TableCell({ children: [new Paragraph(n.thu)] }),
-      new TableCell({ children: [new Paragraph([...n.A, ...n.B].join(', '))] }),
-    ]})),
-  ];
+    const dong = [
+      new TableRow({ children: [
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Ngày', bold: true })] })] }),
+        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Người phụ trách', bold: true })] })] }),
+      ]}),
+      ...duLieu.ngay.map(n => new TableRow({ children: [
+        new TableCell({ children: [new Paragraph(n.thu)] }),
+        new TableCell({ children: [new Paragraph([...n.A, ...n.B].join(', '))] }),
+      ]})),
+    ];
 
-  const doc = new Document({
-    sections: [{
-      children: [
-        new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
-        new Paragraph(duLieu.tuan || ''),
-        new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: dong }),
-      ],
-    }],
-  });
+    const doc = new Document({
+      sections: [{
+        children: [
+          new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
+          new Paragraph(duLieu.tuan || ''),
+          // Đơn vị phần trăm của docx là 1/50 %, nên 100% = 5000
+          new Table({ width: { size: 5000, type: WidthType.PERCENTAGE }, rows: dong }),
+        ],
+      }],
+    });
 
-  const blob = await Packer.toBlob(doc);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'lich_le_sinh.docx';
-  a.click();
-  URL.revokeObjectURL(url);
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'lich_le_sinh.docx';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert('Lỗi tạo Word: ' + e.message);
+  }
 }
 
 async function taiAnh() {
-  const canvas = await html2canvas(document.getElementById('noi-dung'), { backgroundColor: '#ffffff' });
-  const a = document.createElement('a');
-  a.href = canvas.toDataURL('image/png');
-  a.download = 'lich_le_sinh.png';
-  a.click();
+  try {
+    const html2canvas = await napThuVien(URL_H2C, 'html2canvas');
+    const canvas = await html2canvas(document.getElementById('noi-dung'), { backgroundColor: '#ffffff' });
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = 'lich_le_sinh.png';
+    a.click();
+  } catch (e) {
+    alert('Lỗi tạo ảnh: ' + e.message);
+  }
 }
 </script>
 </body>
