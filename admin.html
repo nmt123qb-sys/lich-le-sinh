@@ -37,6 +37,11 @@
   <div id="khuAdmin" class="an">
     <div class="khung">
       <h2>1. Phân lịch tuần</h2>
+      <p>
+        Ngày thứ 2 của tuần:
+        <input type="date" id="ngayDau" onchange="doiNgayDau(this.value)">
+        <button onclick="veTuanHienTai()">Về tuần hiện tại</button>
+      </p>
       <p id="trangthai"></p>
       <p id="tuan"></p>
       <table>
@@ -76,6 +81,8 @@ const OWNER = "nmt123qb-sys", REPO = "lich-le-sinh";
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
 const SO_NGUOI = [2, 2, 2, 2, 2, 4, 4];
 const MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const THU_TEN = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+const NGAY_BAN = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 let du = null, shaJson = null, shaCsv = null, shaDS = null;
 let DS = null, dsSua = null, daSua = false, TOKEN = "";
 const $ = id => document.getElementById(id);
@@ -83,7 +90,7 @@ const $ = id => document.getElementById(id);
 function msg(t) { $("msg").textContent = t; }
 function loi(t) { $("loi").textContent = t; }
 
-// Lưu token trên máy, mã hóa nhẹ bằng mật khẩu (không lưu vào kho)
+// ===== Mở khóa: token lưu trên máy, mã hóa nhẹ bằng mật khẩu =====
 function maHoaToken(t, pw) {
   return btoa(unescape(encodeURIComponent(t.split("").map((c, i) =>
     String.fromCharCode(c.charCodeAt(0) ^ pw.charCodeAt(i % pw.length))).join(""))));
@@ -123,7 +130,52 @@ function hd() {
 function giaiMa(b64) { return decodeURIComponent(escape(atob(b64.replace(/\n/g, "")))); }
 function maHoa(text) { return btoa(unescape(encodeURIComponent(text))); }
 
-// Đọc danh sách người từ GitHub (luôn mới nhất, không phụ thuộc trang tĩnh)
+// ===== Ngày tháng =====
+const pad = n => String(n).padStart(2, "0");
+const fmtNgay = d => pad(d.getDate()) + "/" + pad(d.getMonth() + 1);
+const fmtNgayDu = d => fmtNgay(d) + "/" + d.getFullYear();
+const isoNgay = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+
+// Hôm nay theo giờ Việt Nam, trả về Date lúc 0h ở múi giờ máy
+function homNayVN() {
+  const s = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// Thứ 2 của tuần chứa ngày dt
+function thuHaiCua(dt) {
+  const lui = (dt.getDay() + 6) % 7;
+  return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - lui);
+}
+
+// Gán ngày thứ 2 cho tuần: cập nhật thu_hai, dòng "Tuần từ..." và nhãn từng ngày (giữ nguyên tên người)
+function apDungNgayDau(thuHai) {
+  du.thu_hai = isoNgay(thuHai);
+  const cn = new Date(thuHai.getFullYear(), thuHai.getMonth(), thuHai.getDate() + 6);
+  du.tuan = `Tuần từ ${fmtNgayDu(thuHai)} đến ${fmtNgayDu(cn)}`;
+  du.ngay.forEach((n, i) => {
+    const d = new Date(thuHai.getFullYear(), thuHai.getMonth(), thuHai.getDate() + i);
+    n.thu = `${THU_TEN[i]} (${fmtNgay(d)})`;
+  });
+  hienThi();
+}
+
+function doiNgayDau(v) {
+  if (!v || !du) return;
+  const dau = thuHaiCua(new Date(v + "T00:00:00"));
+  apDungNgayDau(dau);
+  const lechNgay = isoNgay(dau) !== v;
+  msg((lechNgay ? "Đã đổi về thứ 2 của tuần đó. " : "Đã đổi ngày. ") + "Bấm Áp dụng để lưu.");
+}
+
+function veTuanHienTai() {
+  if (!du) return;
+  apDungNgayDau(thuHaiCua(homNayVN()));
+  msg("Đã đưa về tuần hiện tại. Bấm Áp dụng để lưu.");
+}
+
+// ===== Đọc dữ liệu từ GitHub =====
 async function taiDanhSach() {
   const j = await (await fetch(API + "danh_sach.json", { headers: hd() })).json();
   if (j.message) throw new Error("danh_sach.json: " + j.message);
@@ -153,7 +205,7 @@ async function tai() {
   }
 }
 
-// Người đang hoạt động (không tạm nghỉ) cho dropdown
+// ===== Phân lịch =====
 function dsNguoi(nhom) {
   if (!DS) return [];
   return (nhom === "A" ? DS.A : DS.B).filter(p => !p.tam_nghi).map(p => p.ten);
@@ -161,243 +213,4 @@ function dsNguoi(nhom) {
 
 function oChon(nhom, i, ds) {
   const id = nhom + i;
-  const options = dsNguoi(nhom).map(t => `<option value="${t}">${t}</option>`).join("");
-  const chips = ds.map(t =>
-    `<span class="chip">${t} <button onclick="bo('${nhom}',${i},'${t}')">x</button></span>`).join("");
-  return `<div id="chips-${id}">${chips}</div>
-          <select id="sel-${id}" onchange="them('${nhom}',${i})">
-            <option value="">-- chọn thêm --</option>${options}
-          </select>`;
-}
-
-function hienThi() {
-  const laThuCong = !!du.thu_cong;
-  $("trangthai").textContent = "Trạng thái: " + (laThuCong ? "TÙY CHỈNH (đang do admin phân, bot sẽ bỏ qua)" : "BOT tự xếp");
-  $("trangthai").style.color = laThuCong ? "#b00020" : "#1a7f37";
-  $("tuan").textContent = du.tuan;
-  $("bang").innerHTML = du.ngay.map((n, i) =>
-    `<tr><td>${n.thu}</td><td>${oChon("A", i, n.A)}</td><td>${oChon("B", i, n.B)}</td></tr>`
-  ).join("");
-}
-
-function them(nhom, i) {
-  const ten = $("sel-" + nhom + i).value;
-  if (!ten) return;
-  const n = du.ngay[i];
-  const ds = nhom === "A" ? n.A : n.B;
-  if (!ds.includes(ten)) ds.push(ten);
-  hienThi();
-}
-
-function bo(nhom, i, ten) {
-  const n = du.ngay[i];
-  const ds = nhom === "A" ? n.A : n.B;
-  const k = ds.indexOf(ten);
-  if (k >= 0) ds.splice(k, 1);
-  hienThi();
-}
-
-// ===== Quản lý danh sách người =====
-const NGAY_BAN = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-
-function listRefs() {
-  return [...dsSua.A.map(p => ({ g: "A", p })), ...dsSua.B.map(p => ({ g: "B", p }))];
-}
-function mangNhom(g) { return g === "A" ? dsSua.A : dsSua.B; }
-
-function danhDauSua() {
-  daSua = true;
-  $("trangThaiLuu").textContent = "Có thay đổi chưa lưu";
-  renderNguoi();
-}
-
-function renderNguoi() {
-  if (!dsSua) return;
-  $("bangNguoi").innerHTML = listRefs().map((r, i) => {
-    const p = r.p;
-    const boxes = NGAY_BAN.map(d =>
-      `<label class="ban"><input type="checkbox" ${(p.ngay_ban || []).includes(d) ? "checked" : ""} onchange="doiNgayBan(${i},'${d}',this.checked)">${d}</label>`
-    ).join("");
-    const ghiChu = [
-      p.ngay_duoc_giup ? `Chỉ giúp: ${p.ngay_duoc_giup.join(", ")}` : "",
-      p.bat_buoc_T7 ? "Bắt buộc thứ 7" : ""
-    ].filter(Boolean).join("; ");
-    return `<tr>
-      <td><input value="${p.ten}" onchange="doiTen(${i},this.value)"></td>
-      <td><select onchange="doiNhom(${i},this.value)">
-        <option value="A"${r.g === "A" ? " selected" : ""}>A</option>
-        <option value="B"${r.g === "B" ? " selected" : ""}>B</option></select></td>
-      <td><input type="checkbox" ${p.tam_nghi ? "checked" : ""} onchange="doiTamNghi(${i},this.checked)"></td>
-      <td>${boxes}</td>
-      <td class="nho">${ghiChu}</td>
-      <td><button onclick="xoaNguoi(${i})">Xóa</button></td>
-    </tr>`;
-  }).join("");
-}
-
-function doiTen(i, v) {
-  const ten = v.trim();
-  const refs = listRefs();
-  if (!ten) { msg("Tên không được để trống."); renderNguoi(); return; }
-  if (refs.some((r, k) => k !== i && r.p.ten === ten)) { msg("Tên này đã có trong danh sách."); renderNguoi(); return; }
-  refs[i].p.ten = ten;
-  danhDauSua();
-}
-
-function doiNhom(i, g2) {
-  const r = listRefs()[i];
-  if (r.g === g2) return;
-  const cu = mangNhom(r.g);
-  cu.splice(cu.indexOf(r.p), 1);
-  mangNhom(g2).push(r.p);
-  danhDauSua();
-}
-
-function doiTamNghi(i, v) {
-  listRefs()[i].p.tam_nghi = v;
-  danhDauSua();
-}
-
-function doiNgayBan(i, d, v) {
-  const p = listRefs()[i].p;
-  p.ngay_ban = p.ngay_ban || [];
-  const k = p.ngay_ban.indexOf(d);
-  if (v && k < 0) p.ngay_ban.push(d);
-  if (!v && k >= 0) p.ngay_ban.splice(k, 1);
-  if (p.ngay_ban.length === 0) delete p.ngay_ban;
-  danhDauSua();
-}
-
-function xoaNguoi(i) {
-  const r = listRefs()[i];
-  if (!confirm(`Xóa ${r.p.ten} khỏi danh sách? Lịch đã có vẫn giữ tên này.`)) return;
-  const arr = mangNhom(r.g);
-  arr.splice(arr.indexOf(r.p), 1);
-  danhDauSua();
-}
-
-function themNguoiMoi() {
-  const ten = $("themTen").value.trim();
-  const g = $("themNhom").value;
-  if (!ten) { msg("Nhập họ và tên người mới."); return; }
-  if (listRefs().some(r => r.p.ten === ten)) { msg("Tên này đã có trong danh sách."); return; }
-  mangNhom(g).push({ ten });
-  $("themTen").value = "";
-  danhDauSua();
-}
-
-async function luuNguoi() {
-  try {
-    if (!TOKEN) throw new Error("chưa mở khóa");
-    shaDS = await ghi("danh_sach.json", JSON.stringify(dsSua, null, 2), shaDS, "Admin: cập nhật danh sách người");
-    DS = JSON.parse(JSON.stringify(dsSua));
-    daSua = false;
-    $("trangThaiLuu").textContent = "";
-    hienThi();
-    renderNguoi();
-    msg("Đã lưu danh sách người. Lần xếp bot kế tiếp sẽ dùng danh sách mới.");
-  } catch (e) {
-    msg("Lỗi lưu danh sách: " + e.message + ". Hãy bấm Tải lại rồi sửa lại.");
-  }
-}
-
-// ===== Kiểm tra quy tắc và lưu lịch =====
-function kiemTra(d) {
-  const ds = [];
-  if (!DS) return ["Không đọc được danh sách người"];
-  const nhomA = DS.A.map(p => p.ten), nhomB = DS.B.map(p => p.ten);
-  const tatCa = [...DS.A, ...DS.B];
-  const dem = {};
-  d.ngay.forEach((n, i) => {
-    const ten = [...n.A, ...n.B];
-    if (new Set(ten).size !== ten.length) ds.push(`${n.thu}: có người xếp 2 lần trong một ngày`);
-    if (ten.length !== SO_NGUOI[i]) ds.push(`${n.thu}: có ${ten.length} người, cần ${SO_NGUOI[i]}`);
-    n.A.forEach(t => { if (!nhomA.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm A`); });
-    n.B.forEach(t => { if (!nhomB.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm B`); });
-    ten.forEach(t => {
-      dem[t] = (dem[t] || 0) + 1;
-      const p = tatCa.find(x => x.ten === t);
-      if (!p) return;
-      if (p.tam_nghi) ds.push(`${n.thu}: ${t} đang tạm nghỉ`);
-      if (p.ngay_duoc_giup && !p.ngay_duoc_giup.includes(MA[i]))
-        ds.push(`${n.thu}: ${t} không được giúp ngày này`);
-      if ((p.ngay_ban || []).includes(MA[i]))
-        ds.push(`${n.thu}: ${t} báo bận ngày này`);
-    });
-  });
-  const thu7 = [...d.ngay[5].A, ...d.ngay[5].B];
-  tatCa.forEach(p => {
-    if (p.bat_buoc_T7 && !p.tam_nghi && !thu7.includes(p.ten))
-      ds.push(`${p.ten} bắt buộc có mặt thứ 7`);
-  });
-  const luot = DS.so_luot;
-  [["A", DS.A], ["B", DS.B]].forEach(([g, list]) => list.forEach(p => {
-    if (p.tam_nghi) return;
-    const c = dem[p.ten] || 0;
-    if (c < luot[g].min || c > luot[g].max)
-      ds.push(`${p.ten} (${g}): ${c} lượt, cần từ ${luot[g].min} đến ${luot[g].max}`);
-  }));
-  return ds;
-}
-
-function kiemTraTay() {
-  const ds = kiemTra(du);
-  loi(ds.length ? "Lỗi:\n- " + ds.join("\n- ") : "");
-  msg(ds.length ? "Lịch chưa đúng quy tắc." : "Lịch hợp lệ, có thể áp dụng.");
-}
-
-function taoCSV(d) {
-  const esc = s => `"${String(s).replace(/"/g, '""')}"`;
-  const rows = [["Thứ", "Người phụ trách"],
-    ...d.ngay.map(n => [n.thu, [...n.A, ...n.B].join(", ")])];
-  return "\ufeff" + rows.map(r => r.map(esc).join(",")).join("\n");
-}
-
-async function ghi(ten, noiDung, sha, thongBao) {
-  const r = await fetch(API + ten, {
-    method: "PUT",
-    headers: { ...hd(), "Content-Type": "application/json" },
-    body: JSON.stringify({ message: thongBao, content: maHoa(noiDung), sha })
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(ten + ": " + (j.message || r.status));
-  return j.content.sha;
-}
-
-async function apDung() {
-  try {
-    if (!TOKEN) throw new Error("chưa mở khóa");
-    const ds = kiemTra(du);
-    if (ds.length && !confirm("Lịch có lỗi quy tắc:\n- " + ds.join("\n- ") + "\n\nVẫn áp dụng?")) {
-      msg("Chưa áp dụng. Hãy sửa lỗi rồi thử lại.");
-      return;
-    }
-    du.thu_cong = true;
-    shaJson = await ghi("lich.json", JSON.stringify(du, null, 2), shaJson, "Admin: áp dụng lịch thủ công");
-    shaCsv = await ghi("lich.csv", taoCSV(du), shaCsv, "Admin: cập nhật CSV");
-    hienThi();
-    msg("Đã áp dụng. Trang chính sẽ cập nhật sau khoảng 1 phút.");
-    loi(ds.length ? "Lưu ý, lịch này còn vi phạm:\n- " + ds.join("\n- ") : "");
-  } catch (e) {
-    msg("Lỗi: " + e.message + ". Nếu báo lỗi sha, bấm Tải lại rồi thử lại.");
-  }
-}
-
-async function traTuDong() {
-  try {
-    if (!TOKEN) throw new Error("chưa mở khóa");
-    du.thu_cong = false;
-    shaJson = await ghi("lich.json", JSON.stringify(du, null, 2), shaJson, "Admin: trả về bot xếp tự động");
-    hienThi();
-    msg("Đã trả về bot xếp tự động. Bot sẽ xếp lại khi chạy lần kế tiếp.");
-  } catch (e) {
-    msg("Lỗi: " + e.message);
-  }
-}
-
-window.addEventListener("beforeunload", e => {
-  if (daSua) { e.preventDefault(); e.returnValue = ""; }
-});
-</script>
-</body>
-</html>
+  const options = dsNguoi(nhom).map(t => `<op
