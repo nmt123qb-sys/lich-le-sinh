@@ -26,7 +26,7 @@ fetch('lich.json?' + Date.now())
     document.getElementById('tuan').textContent = d.tuan || '';
     const bang = document.getElementById('bang');
     (d.ngay || []).forEach(n => {
-      bang.innerHTML += `<tr><td>${n.thu}</td><td>${n.A.join(', ')}</td><td>${n.B.join(', ')}</td></tr>`;
+      bang.innerHTML += `<tr><td>${n.thu}</td><td>${[...n.A, ...n.B].join(', ')}</td></tr>`;
     });
   });
 
