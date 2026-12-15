@@ -7,6 +7,7 @@ import os
 TZ = datetime.timezone(datetime.timedelta(hours=7))
 TEN_THU = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+SO_NGUOI = [2, 2, 2, 2, 2, 4, 4]  # số người mỗi ngày, từ thứ 2 đến chủ nhật
 
 with open("danh_sach.json", encoding="utf-8") as f:
     ds = json.load(f)
@@ -14,77 +15,54 @@ with open("danh_sach.json", encoding="utf-8") as f:
 NHOM_A = ds["A"]
 NHOM_B = ds["B"]
 LUOT = ds["so_luot"]
+TEN_A = {p["ten"] for p in NHOM_A}
+DS = [(p, "A") for p in NHOM_A] + [(p, "B") for p in NHOM_B]
 
 
-def duoc_giup(nguoi, ngay):
-    dd = nguoi.get("ngay_duoc_giup")
-    return dd is None or MA[ngay] in dd
+def duoc_giup(p, d):
+    dd = p.get("ngay_duoc_giup")
+    return dd is None or MA[d] in dd
 
 
-def xep_A(rng):
-    mn, mx = LUOT["A"]["min"], LUOT["A"]["max"]
-    bat_buoc = [p["ten"] for p in NHOM_A if p.get("bat_buoc_T7")]
-    for _ in range(20000):
-        dem = {p["ten"]: 0 for p in NHOM_A}
+def gioi_han(nhom):
+    return LUOT[nhom]["min"], LUOT[nhom]["max"]
+
+
+def xep(rng):
+    for _ in range(50000):
+        dem = {p["ten"]: 0 for p, _ in DS}
         lich = {d: [] for d in range(7)}
         ok = True
-        for ten in bat_buoc:
-            if not duoc_giup(next(p for p in NHOM_A if p["ten"] == ten), 5):
-                ok = False
-                break
-            lich[5].append(ten)
-            dem[ten] += 1
-        if not ok:
-            return None
-        for d in [5, 0, 1, 2, 3, 4, 6]:
-            can = 1 if d < 5 else 2
-            while len(lich[d]) < can:
-                ung = [p for p in NHOM_A
-                       if duoc_giup(p, d)
-                       and dem[p["ten"]] < mx
-                       and p["ten"] not in lich[d]]
+        # Xếp thứ 7 trước để đảm bảo anh Triều có mặt
+        for d in [5, 6, 0, 1, 2, 3, 4]:
+            chon = []
+            if d == 5:
+                for p, _ in DS:
+                    if p.get("bat_buoc_T7"):
+                        chon.append(p)
+                        dem[p["ten"]] += 1
+            while len(chon) < SO_NGUOI[d]:
+                ung = [(p, g) for p, g in DS
+                       if p not in chon
+                       and duoc_giup(p, d)
+                       and dem[p["ten"]] < gioi_han(g)[1]]
                 if not ung:
                     ok = False
                     break
                 rng.shuffle(ung)
-                ung.sort(key=lambda p: dem[p["ten"]])
-                chon = ung[0]["ten"]
-                lich[d].append(chon)
-                dem[chon] += 1
+                # Ưu tiên người chưa đủ số lượt tối thiểu, rồi người ít lượt nhất
+                ung.sort(key=lambda pg: (dem[pg[0]["ten"]] >= gioi_han(pg[1])[0],
+                                         dem[pg[0]["ten"]]))
+                p = ung[0][0]
+                chon.append(p)
+                dem[p["ten"]] += 1
             if not ok:
                 break
-        if ok and all(mn <= v <= mx for v in dem.values()):
+            lich[d] = chon
+        if ok and all(gioi_han(g)[0] <= dem[p["ten"]] <= gioi_han(g)[1]
+                      for p, g in DS):
             return lich
     return None
-
-
-def xep_B(rng):
-    mn, mx = LUOT["B"]["min"], LUOT["B"]["max"]
-    best, best_diem = None, -1
-    for _ in range(3000):
-        dem = {p["ten"]: 0 for p in NHOM_B}
-        lich = {d: [] for d in range(7)}
-        for d in range(7):
-            can = 1 if d < 5 else 2
-            for _ in range(can):
-                ung = [p for p in NHOM_B
-                       if duoc_giup(p, d)
-                       and dem[p["ten"]] < mx
-                       and p["ten"] not in lich[d]]
-                if not ung:
-                    break
-                rng.shuffle(ung)
-                ung.sort(key=lambda p: dem[p["ten"]])
-                chon = ung[0]["ten"]
-                lich[d].append(chon)
-                dem[chon] += 1
-        if all(mn <= v <= mx for v in dem.values()):
-            diem = sum(len(v) for v in lich.values())
-            if diem > best_diem:
-                best, best_diem = lich, diem
-            if diem >= 8:
-                break
-    return best
 
 
 def da_thu_cong(thu_hai):
@@ -97,7 +75,8 @@ def da_thu_cong(thu_hai):
 
 def main():
     hom_nay = datetime.datetime.now(TZ).date()
-    thu_hai = hom_nay - datetime.timedelta(days=hom_nay.weekday())
+    # Chạy vào Chủ nhật, lấy thứ 2 của tuần kế tiếp
+    thu_hai = hom_nay - datetime.timedelta(days=hom_nay.weekday()) + datetime.timedelta(days=7)
     chu_nhat = thu_hai + datetime.timedelta(days=6)
     rng = random.Random(thu_hai.toordinal())
 
@@ -105,18 +84,18 @@ def main():
         print("Tuan nay da duoc admin phan thu cong, bo qua")
         return
 
-    lich_A = xep_A(rng)
-    lich_B = xep_B(rng)
-    if lich_A is None or lich_B is None:
+    lich = xep(rng)
+    if lich is None:
         raise SystemExit("Khong tim duoc lich thoa dieu kien")
 
     ngay = []
     for d in range(7):
         ngay_d = thu_hai + datetime.timedelta(days=d)
+        ten = [p["ten"] for p in lich[d]]
         ngay.append({
             "thu": f"{TEN_THU[d]} ({ngay_d:%d/%m})",
-            "A": lich_A[d],
-            "B": lich_B[d],
+            "A": [t for t in ten if t in TEN_A],
+            "B": [t for t in ten if t not in TEN_A],
         })
 
     du_lieu = {
