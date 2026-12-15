@@ -1,7 +1,7 @@
 {
   "tuan": "Tuần từ 14/12/2026 đến 20/12/2026",
   "thu_hai": "2026-12-14",
-  "thu_cong": false,
+  "thu_cong": true,
   "ngay": [
     {
       "thu": "Thứ 2 (14/12)",
