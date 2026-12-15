@@ -21,7 +21,6 @@
     <h1>Lịch lễ sinh</h1>
     <div id="dong-ho"></div>
     <p id="hom-nay"></p>
-    <p id="tuan"></p>
     <div class="khung">
       <table>
         <thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead>
@@ -39,12 +38,11 @@ const THU = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 
 const TZ = "Asia/Ho_Chi_Minh";
 let duLieu = null;
 
-// Hiển thị đồng hồ và ngày hôm nay theo giờ Việt Nam, cập nhật mỗi giây
 function capNhatThoiGian() {
   const bayGio = new Date();
   const gio = bayGio.toLocaleTimeString("vi-VN", { timeZone: TZ, hour12: false });
   const ngay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(bayGio);   // dạng YYYY-MM-DD
+    .format(bayGio);
   const thuSo = new Date(ngay + "T12:00:00+07:00").getDay();
   const ngayHienThi = bayGio.toLocaleDateString("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -53,13 +51,12 @@ function capNhatThoiGian() {
   danhDauHomNay(ngay);
 }
 
-// Tô sáng dòng của ngày hôm nay trong bảng
 function danhDauHomNay(ngayISO) {
   if (!duLieu) return;
   const [y, m, d] = ngayISO.split("-");
   const chuoi = `(${d}/${m})`;
   document.querySelectorAll("#bang tr").forEach(tr => {
-    tr.classList.toggle("hom-nay", tr.dataset.thu && tr.dataset.thu.includes(chuoi));
+    tr.classList.toggle("hom-nay", !!tr.dataset.thu && tr.dataset.thu.includes(chuoi));
   });
 }
 
@@ -70,7 +67,6 @@ fetch('lich.json?' + Date.now())
   .then(r => r.json())
   .then(d => {
     duLieu = d;
-    document.getElementById('tuan').textContent = d.tuan || '';
     const bang = document.getElementById('bang');
     (d.ngay || []).forEach(n => {
       const tr = document.createElement('tr');
@@ -141,7 +137,6 @@ async function taiWord() {
       sections: [{
         children: [
           new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
-          new Paragraph(duLieu.tuan || ''),
           new Table({ width: { size: 5000, type: WidthType.PERCENTAGE }, rows: dong }),
         ],
       }],
