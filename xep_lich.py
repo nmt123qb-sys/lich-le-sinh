@@ -2,6 +2,7 @@ import json
 import csv
 import random
 import datetime
+import os
 
 TZ = datetime.timezone(datetime.timedelta(hours=7))
 TEN_THU = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
@@ -86,11 +87,23 @@ def xep_B(rng):
     return best
 
 
+def da_thu_cong(thu_hai):
+    if not os.path.exists("lich.json"):
+        return False
+    with open("lich.json", encoding="utf-8") as f:
+        cu = json.load(f)
+    return cu.get("thu_cong") is True and cu.get("thu_hai") == thu_hai.isoformat()
+
+
 def main():
     hom_nay = datetime.datetime.now(TZ).date()
     thu_hai = hom_nay - datetime.timedelta(days=hom_nay.weekday())
     chu_nhat = thu_hai + datetime.timedelta(days=6)
     rng = random.Random(thu_hai.toordinal())
+
+    if da_thu_cong(thu_hai):
+        print("Tuan nay da duoc admin phan thu cong, bo qua")
+        return
 
     lich_A = xep_A(rng)
     lich_B = xep_B(rng)
@@ -108,6 +121,8 @@ def main():
 
     du_lieu = {
         "tuan": f"Tuần từ {thu_hai:%d/%m/%Y} đến {chu_nhat:%d/%m/%Y}",
+        "thu_hai": thu_hai.isoformat(),
+        "thu_cong": False,
         "ngay": ngay,
     }
     with open("lich.json", "w", encoding="utf-8") as f:
