@@ -116,28 +116,43 @@ function napThuVien(urls, tenBien) {
   });
 }
 
+// Word: bảng dùng chiều rộng cố định (DXA) để hiển thị đúng trên điện thoại
+// A4 rộng 11906 DXA, lề 2 bên 1134 DXA, nên vùng nội dung khoảng 9638 DXA
+const CHIEU_RONG_BANG = 9500;
+const CHIEU_RONG_COT = [2300, 7200];
+
 async function taiWord() {
   if (!duLieu) return alert('Chưa có dữ liệu lịch');
   try {
     const docx = await napThuVien(URL_DOCX, 'docx');
-    const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType } = docx;
+    const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType, TableLayoutType } = docx;
+
+    const oCell = (text, cot, dam) => new TableCell({
+      width: { size: CHIEU_RONG_COT[cot], type: WidthType.DXA },
+      children: [new Paragraph({ children: [new TextRun({ text, bold: dam })] })],
+    });
 
     const dong = [
-      new TableRow({ children: [
-        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Ngày', bold: true })] })] }),
-        new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Người phụ trách', bold: true })] })] }),
-      ]}),
+      new TableRow({ children: [oCell('Ngày', 0, true), oCell('Người phụ trách', 1, true)] }),
       ...duLieu.ngay.map(n => new TableRow({ children: [
-        new TableCell({ children: [new Paragraph(n.thu)] }),
-        new TableCell({ children: [new Paragraph([...n.A, ...n.B].join(', '))] }),
+        oCell(n.thu, 0, false),
+        oCell([...n.A, ...n.B].join(', '), 1, false),
       ]})),
     ];
 
     const doc = new Document({
       sections: [{
+        properties: {
+          page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } },
+        },
         children: [
           new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
-          new Table({ width: { size: 5000, type: WidthType.PERCENTAGE }, rows: dong }),
+          new Table({
+            width: { size: CHIEU_RONG_BANG, type: WidthType.DXA },
+            columnWidths: CHIEU_RONG_COT,
+            layout: TableLayoutType.FIXED,
+            rows: dong,
+          }),
         ],
       }],
     });
