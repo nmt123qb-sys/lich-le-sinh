@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin lịch lễ sinh</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; }
+    input { width: 100%; padding: 6px; box-sizing: border-box; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ccc; padding: 6px; vertical-align: top; }
+    th { background: #f0f0f0; }
+    button { padding: 8px 14px; margin-right: 8px; cursor: pointer; }
+    #msg { margin-top: 12px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Admin - Phân lịch</h1>
+  <p>Token GitHub: <input id="token" type="password" placeholder="Dán token vào đây (chỉ lưu trên máy này)"></p>
+  <p id="tuan"></p>
+  <table>
+    <thead><tr><th>Ngày</th><th>Lễ sinh A (cách nhau bằng dấu phẩy)</th><th>Lễ sinh B (cách nhau bằng dấu phẩy)</th></tr></thead>
+    <tbody id="bang"></tbody>
+  </table>
+  <p>
+    <button onclick="apDung()">Áp dụng</button>
+    <button onclick="traTuDong()">Trả về bot xếp tự động</button>
+    <button onclick="tai()">Tải lại</button>
+  </p>
+  <div id="msg"></div>
+
+<script>
+const OWNER = "nmt123qb-sys", REPO = "lich-le-sinh";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
+let du = null, shaJson = null, shaCsv = null;
+const $ = id => document.getElementById(id);
+
+$("token").value = localStorage.getItem("gh_token") || "";
+$("token").onchange = () => localStorage.setItem("gh_token", $("token").value.trim());
+
+function msg(t) { $("msg").textContent = t; }
+
+function hd() {
+  const h = { Accept: "application/vnd.github+json" };
+  const t = $("token").value.trim();
+  if (t) h.Authorization = "Bearer " + t;
+  return h;
+}
+
+function giaiMa(b64) {
+  return decodeURIComponent(escape(atob(b64.replace(/\n/g, ""))));
+}
+
+function maHoa(text) {
+  return btoa(unescape(encodeURIComponent(text)));
+}
+
+async function tai() {
+  try {
+    const j = await (await fetch(API + "lich.json", { headers: hd() })).json();
+    if (j.message) throw new Error(j.message);
+    shaJson = j.sha;
+    du = JSON.parse(giaiMa(j.content));
+    const c = await (await fetch(API + "lich.csv", { headers: hd() })).json();
+    shaCsv = c.sha;
+    hienThi();
+    msg("Đã tải lịch.");
+  } catch (e) {
+    msg("Lỗi tải: " + e.message);
+  }
+}
+
+function hienThi() {
+  $("tuan").textContent = du.tuan + (du.thu_cong ? " (đang do admin phân)" : " (bot tự xếp)");
+  $("bang").innerHTML = du.ngay.map((n, i) =>
+    `<tr><td>${n.thu}</td>
+         <td><input id="a${i}" value="${n.A.join(', ')}"></td>
+         <td><input id="b${i}" value="${n.B.join(', ')}"></td></tr>`
+  ).join("");
+}
+
+function tach(s) {
+  return s.split(",").map(x => x.trim()).filter(Boolean);
+}
+
+function layDu() {
+  du.ngay.forEach((n, i) => {
+    n.A = tach($("a" + i).value);
+    n.B = tach($("b" + i).value);
+  });
+  return du;
+}
+
+function taoCSV(d) {
+  const esc = s => `"${String(s).replace(/"/g, '""')}"`;
+  const rows = [["Thứ", "Người phụ trách"],
+    ...d.ngay.map(n => [n.thu, [...n.A, ...n.B].join(", ")])];
+  return "\ufeff" + rows.map(r => r.map(esc).join(",")).join("\n");
+}
+
+async function ghi(ten, noiDung, sha, thongBao) {
+  const r = await fetch(API + ten, {
+    method: "PUT",
+    headers: { ...hd(), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: thongBao, content: maHoa(noiDung), sha })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(ten + ": " + (j.message || r.status));
+  return j.content.sha;
+}
+
+async function apDung() {
+  try {
+    if (!$("token").value.trim()) throw new Error("chưa nhập token");
+    const d = layDu();
+    d.thu_cong = true;
+    shaJson = await ghi("lich.json", JSON.stringify(d, null, 2), shaJson, "Admin: áp dụng lịch thủ công");
+    shaCsv = await ghi("lich.csv", taoCSV(d), shaCsv, "Admin: cập nhật CSV");
+    hienThi();
+    msg("Đã áp dụng. Trang sẽ cập nhật sau khoảng 1 phút (tải lại trang).");
+  } catch (e) {
+    msg("Lỗi: " + e.message + ". Nếu báo lỗi sha, bấm Tải lại rồi thử lại.");
+  }
+}
+
+async function traTuDong() {
+  try {
+    if (!$("token").value.trim()) throw new Error("chưa nhập token");
+    const d = layDu();
+    d.thu_cong = false;
+    shaJson = await ghi("lich.json", JSON.stringify(d, null, 2), shaJson, "Admin: trả về bot xếp tự động");
+    msg("Đã trả về. Bot sẽ xếp lại khi chạy lần kế tiếp (bấm Run workflow để chạy ngay).");
+  } catch (e) {
+    msg("Lỗi: " + e.message);
+  }
+}
+
+tai();
+</script>
+</body>
+</html>
