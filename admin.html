@@ -10,7 +10,8 @@
     th, td { border: 1px solid #ccc; padding: 6px; vertical-align: top; }
     th { background: #f0f0f0; }
     button { padding: 8px 14px; margin-right: 8px; cursor: pointer; }
-    #msg { margin-top: 12px; font-weight: bold; }
+    #msg { margin-top: 12px; font-weight: bold; white-space: pre-line; }
+    #loi { margin-top: 8px; color: #b00020; white-space: pre-line; }
   </style>
 </head>
 <body>
@@ -22,22 +23,27 @@
     <tbody id="bang"></tbody>
   </table>
   <p>
+    <button onclick="kiemTraTay()">Kiểm tra quy tắc</button>
     <button onclick="apDung()">Áp dụng</button>
     <button onclick="traTuDong()">Trả về bot xếp tự động</button>
     <button onclick="tai()">Tải lại</button>
   </p>
   <div id="msg"></div>
+  <div id="loi"></div>
 
 <script>
 const OWNER = "nmt123qb-sys", REPO = "lich-le-sinh";
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
-let du = null, shaJson = null, shaCsv = null;
+const SO_NGUOI = [2, 2, 2, 2, 2, 4, 4];   // thứ 2 đến chủ nhật
+const MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+let du = null, shaJson = null, shaCsv = null, DS = null;
 const $ = id => document.getElementById(id);
 
 $("token").value = localStorage.getItem("gh_token") || "";
 $("token").onchange = () => localStorage.setItem("gh_token", $("token").value.trim());
 
 function msg(t) { $("msg").textContent = t; }
+function loi(t) { $("loi").textContent = t; }
 
 function hd() {
   const h = { Accept: "application/vnd.github+json" };
@@ -54,8 +60,17 @@ function maHoa(text) {
   return btoa(unescape(encodeURIComponent(text)));
 }
 
+async function taiDanhSach() {
+  try {
+    DS = await (await fetch("danh_sach.json?" + Date.now())).json();
+  } catch (e) {
+    DS = null;
+  }
+}
+
 async function tai() {
   try {
+    await taiDanhSach();
     const j = await (await fetch(API + "lich.json", { headers: hd() })).json();
     if (j.message) throw new Error(j.message);
     shaJson = j.sha;
@@ -64,6 +79,7 @@ async function tai() {
     shaCsv = c.sha;
     hienThi();
     msg("Đã tải lịch.");
+    loi("");
   } catch (e) {
     msg("Lỗi tải: " + e.message);
   }
@@ -90,6 +106,57 @@ function layDu() {
   return du;
 }
 
+// Kiểm tra toàn bộ quy tắc, trả về danh sách lỗi (rỗng = hợp lệ)
+function kiemTra(d) {
+  const ds = [];
+  if (!DS) return ["Không đọc được danh_sach.json nên không kiểm tra được quy tắc"];
+  const nhomA = DS.A.map(p => p.ten), nhomB = DS.B.map(p => p.ten);
+  const tatCa = [...DS.A, ...DS.B];
+  const dem = {};
+
+  d.ngay.forEach((n, i) => {
+    const cacNguoi = [...n.A.map(t => [t, "A"]), ...n.B.map(t => [t, "B"])];
+    const ten = cacNguoi.map(x => x[0]);
+    if (new Set(ten).size !== ten.length) ds.push(`${n.thu}: có người xếp 2 lần trong một ngày`);
+    if (ten.length !== SO_NGUOI[i]) ds.push(`${n.thu}: có ${ten.length} người, cần ${SO_NGUOI[i]}`);
+    n.A.forEach(t => { if (!nhomA.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm A (kiểm tra lại tên)`); });
+    n.B.forEach(t => { if (!nhomB.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm B (kiểm tra lại tên)`); });
+    ten.forEach(t => {
+      dem[t] = (dem[t] || 0) + 1;
+      const p = tatCa.find(x => x.ten === t);
+      if (p && p.ngay_duoc_giup && !p.ngay_duoc_giup.includes(MA[i]))
+        ds.push(`${n.thu}: ${t} không được giúp ngày này`);
+    });
+  });
+
+  tatCa.forEach(p => {
+    if (p.bat_buoc_T7 && !(d.ngay[5].A.includes(p.ten) || d.ngay[5].B.includes(p.ten)))
+      ds.push(`${p.ten} bắt buộc có mặt thứ 7`);
+  });
+
+  const luot = DS.so_luot;
+  DS.A.forEach(p => {
+    const c = dem[p.ten] || 0;
+    if (c < luot.A.min || c > luot.A.max) ds.push(`${p.ten} (A): ${c} lượt, cần từ ${luot.A.min} đến ${luot.A.max}`);
+  });
+  DS.B.forEach(p => {
+    const c = dem[p.ten] || 0;
+    if (c < luot.B.min || c > luot.B.max) ds.push(`${p.ten} (B): ${c} lượt, cần từ ${luot.B.min} đến ${luot.B.max}`);
+  });
+  return ds;
+}
+
+function kiemTraTay() {
+  try {
+    const d = layDu();
+    const ds = kiemTra(d);
+    loi(ds.length ? "Lỗi:\n- " + ds.join("\n- ") : "");
+    msg(ds.length ? "Lịch chưa đúng quy tắc." : "Lịch hợp lệ, có thể áp dụng.");
+  } catch (e) {
+    msg("Lỗi: " + e.message);
+  }
+}
+
 function taoCSV(d) {
   const esc = s => `"${String(s).replace(/"/g, '""')}"`;
   const rows = [["Thứ", "Người phụ trách"],
@@ -112,11 +179,17 @@ async function apDung() {
   try {
     if (!$("token").value.trim()) throw new Error("chưa nhập token");
     const d = layDu();
+    const ds = kiemTra(d);
+    if (ds.length && !confirm("Lịch có lỗi quy tắc:\n- " + ds.join("\n- ") + "\n\nVẫn áp dụng?")) {
+      msg("Chưa áp dụng. Hãy sửa lỗi rồi thử lại.");
+      return;
+    }
     d.thu_cong = true;
     shaJson = await ghi("lich.json", JSON.stringify(d, null, 2), shaJson, "Admin: áp dụng lịch thủ công");
     shaCsv = await ghi("lich.csv", taoCSV(d), shaCsv, "Admin: cập nhật CSV");
     hienThi();
-    msg("Đã áp dụng. Trang sẽ cập nhật sau khoảng 1 phút (tải lại trang).");
+    msg("Đã áp dụng. Trang chính sẽ cập nhật sau khoảng 1 phút (tải lại trang).");
+    loi(ds.length ? "Lưu ý, lịch này còn vi phạm:\n- " + ds.join("\n- ") : "");
   } catch (e) {
     msg("Lỗi: " + e.message + ". Nếu báo lỗi sha, bấm Tải lại rồi thử lại.");
   }
