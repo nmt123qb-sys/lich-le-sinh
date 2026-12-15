@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Lịch lễ sinh</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    th { background: #f0f0f0; }
+    button { padding: 8px 16px; font-size: 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Lịch lễ sinh</h1>
+  <p id="tuan"></p>
+  <button onclick="taiCSV()">Tải lịch (CSV)</button>
+  <table>
+    <thead><tr><th>Ngày</th><th>Lễ sinh A</th><th>Lễ sinh B</th></tr></thead>
+    <tbody id="bang"></tbody>
+  </table>
+<script>
+fetch('lich.json?' + Date.now())
+  .then(r => r.json())
+  .then(d => {
+    document.getElementById('tuan').textContent = d.tuan || '';
+    const bang = document.getElementById('bang');
+    (d.ngay || []).forEach(n => {
+      bang.innerHTML += `<tr><td>${n.thu}</td><td>${n.A.join(', ')}</td><td>${n.B.join(', ')}</td></tr>`;
+    });
+  });
+
+function taiCSV() {
+  const a = document.createElement('a');
+  a.href = 'lich.csv';
+  a.download = 'lich_le_sinh.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
