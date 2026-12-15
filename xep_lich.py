@@ -28,8 +28,8 @@ def gioi_han(nhom):
     return LUOT[nhom]["min"], LUOT[nhom]["max"]
 
 
-def xep(rng):
-    for _ in range(50000):
+def xep(rng, so_lan=20000):
+    for _ in range(so_lan):
         dem = {p["ten"]: 0 for p, _ in DS}
         lich = {d: [] for d in range(7)}
         ok = True
@@ -38,7 +38,7 @@ def xep(rng):
             chon = []
             if d == 5:
                 for p, _ in DS:
-                    if p.get("bat_buoc_T7"):
+                    if p.get("bat_buoc_T7") and duoc_giup(p, d):
                         chon.append(p)
                         dem[p["ten"]] += 1
             while len(chon) < SO_NGUOI[d]:
@@ -50,7 +50,7 @@ def xep(rng):
                     ok = False
                     break
                 rng.shuffle(ung)
-                # Ưu tiên người chưa đủ số lượt tối thiểu, rồi người ít lượt nhất
+                # Ưu tiên người chưa đủ lượt tối thiểu, rồi người ít lượt nhất
                 ung.sort(key=lambda pg: (dem[pg[0]["ten"]] >= gioi_han(pg[1])[0],
                                          dem[pg[0]["ten"]]))
                 p = ung[0][0]
@@ -63,6 +63,27 @@ def xep(rng):
                       for p, g in DS):
             return lich
     return None
+
+
+def kiem_tra(lich):
+    """Kiểm tra lại toàn bộ quy tắc trước khi ghi file."""
+    dem = {p["ten"]: 0 for p, _ in DS}
+    for d in range(7):
+        ten = [p["ten"] for p in lich[d]]
+        if len(ten) != SO_NGUOI[d] or len(set(ten)) != len(ten):
+            return False
+        for p in lich[d]:
+            if not duoc_giup(p, d):
+                return False
+            dem[p["ten"]] += 1
+    for p, _ in DS:
+        if p.get("bat_buoc_T7") and p["ten"] not in [q["ten"] for q in lich[5]]:
+            return False
+    for p, g in DS:
+        mn, mx = gioi_han(g)
+        if not (mn <= dem[p["ten"]] <= mx):
+            return False
+    return True
 
 
 def da_thu_cong(thu_hai):
@@ -78,15 +99,21 @@ def main():
     # Chạy vào Chủ nhật, lấy thứ 2 của tuần kế tiếp
     thu_hai = hom_nay - datetime.timedelta(days=hom_nay.weekday()) + datetime.timedelta(days=7)
     chu_nhat = thu_hai + datetime.timedelta(days=6)
-    rng = random.Random(thu_hai.toordinal())
 
     if da_thu_cong(thu_hai):
         print("Tuan nay da duoc admin phan thu cong, bo qua")
         return
 
-    lich = xep(rng)
+    # Thử nhiều hạt giống cho đến khi có lịch hợp lệ
+    lich = None
+    for lan in range(10):
+        rng = random.Random(thu_hai.toordinal() + lan)
+        candidate = xep(rng)
+        if candidate is not None and kiem_tra(candidate):
+            lich = candidate
+            break
     if lich is None:
-        raise SystemExit("Khong tim duoc lich thoa dieu kien")
+        raise SystemExit("Khong tim duoc lich thoa dieu kien, giu nguyen lich cu")
 
     ngay = []
     for d in range(7):
