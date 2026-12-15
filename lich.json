@@ -1,1 +1,71 @@
-{"tuan": "Chưa có lịch", "ngay": []}
+{
+  "tuan": "Tuần từ 14/12/2026 đến 20/12/2026",
+  "ngay": [
+    {
+      "thu": "Thứ 2 (14/12)",
+      "A": [
+        "Phạm Tiến Sĩ"
+      ],
+      "B": [
+        "Đinh Gia Huy"
+      ]
+    },
+    {
+      "thu": "Thứ 3 (15/12)",
+      "A": [
+        "Mai Trọng Tấn"
+      ],
+      "B": [
+        "Trương Thành Đạt"
+      ]
+    },
+    {
+      "thu": "Thứ 4 (16/12)",
+      "A": [
+        "Cao Ngọc Duy"
+      ],
+      "B": [
+        "Nguyễn Việt Anh"
+      ]
+    },
+    {
+      "thu": "Thứ 5 (17/12)",
+      "A": [
+        "Mai Trọng Tấn"
+      ],
+      "B": [
+        "Nguyễn Việt Anh"
+      ]
+    },
+    {
+      "thu": "Thứ 6 (18/12)",
+      "A": [
+        "Nguyễn Minh Triều"
+      ],
+      "B": [
+        "Cao Lưu Tuấn Anh"
+      ]
+    },
+    {
+      "thu": "Thứ 7 (19/12)",
+      "A": [
+        "Nguyễn Minh Triều",
+        "Cao Ngọc Duy"
+      ],
+      "B": [
+        "Trương Thành Đạt",
+        "Cao Lưu Tuấn Anh"
+      ]
+    },
+    {
+      "thu": "Chủ nhật (20/12)",
+      "A": [
+        "Phạm Tiến Sĩ",
+        "Cao Ngọc Duy"
+      ],
+      "B": [
+        "Đinh Gia Huy"
+      ]
+    }
+  ]
+}
