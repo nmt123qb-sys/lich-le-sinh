@@ -5,28 +5,45 @@
   <title>Lịch lễ sinh</title>
   <style>
     body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; }
-    table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 16px; background: #fff; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
     th { background: #f0f0f0; }
-    button { padding: 8px 16px; font-size: 16px; cursor: pointer; }
+    button { padding: 8px 16px; font-size: 16px; cursor: pointer; margin-right: 8px; margin-top: 8px; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 </head>
 <body>
-  <h1>Lịch lễ sinh</h1>
-  <p id="tuan"></p>
+  <div id="noi-dung">
+    <h1>Lịch lễ sinh</h1>
+    <p id="tuan"></p>
+    <table>
+      <thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead>
+      <tbody id="bang"></tbody>
+    </table>
+  </div>
+
   <button onclick="taiCSV()">Tải lịch (CSV)</button>
-  <table>
-    <thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead>
-    <tbody id="bang"></tbody>
-  </table>
+  <button onclick="taiWord()">Tải lịch (Word)</button>
+  <button onclick="taiAnh()">Tải lịch (Ảnh PNG)</button>
+
 <script>
+let duLieu = null;
+
 fetch('lich.json?' + Date.now())
   .then(r => r.json())
   .then(d => {
+    duLieu = d;
     document.getElementById('tuan').textContent = d.tuan || '';
     const bang = document.getElementById('bang');
     (d.ngay || []).forEach(n => {
-      bang.innerHTML += `<tr><td>${n.thu}</td><td>${[...n.A, ...n.B].join(', ')}</td></tr>`;
+      const tr = document.createElement('tr');
+      const tdNgay = document.createElement('td');
+      const tdNguoi = document.createElement('td');
+      tdNgay.textContent = n.thu;
+      tdNguoi.textContent = [...n.A, ...n.B].join(', ');
+      tr.append(tdNgay, tdNguoi);
+      bang.appendChild(tr);
     });
   });
 
@@ -34,6 +51,48 @@ function taiCSV() {
   const a = document.createElement('a');
   a.href = 'lich.csv';
   a.download = 'lich_le_sinh.csv';
+  a.click();
+}
+
+async function taiWord() {
+  if (!duLieu) return alert('Chưa có dữ liệu lịch');
+  const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType } = docx;
+
+  const dong = [
+    new TableRow({ children: [
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Ngày', bold: true })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: 'Người phụ trách', bold: true })] })] }),
+    ]}),
+    ...duLieu.ngay.map(n => new TableRow({ children: [
+      new TableCell({ children: [new Paragraph(n.thu)] }),
+      new TableCell({ children: [new Paragraph([...n.A, ...n.B].join(', '))] }),
+    ]})),
+  ];
+
+  const doc = new Document({
+    sections: [{
+      children: [
+        new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
+        new Paragraph(duLieu.tuan || ''),
+        new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: dong }),
+      ],
+    }],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'lich_le_sinh.docx';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function taiAnh() {
+  const canvas = await html2canvas(document.getElementById('noi-dung'), { backgroundColor: '#ffffff' });
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'lich_le_sinh.png';
   a.click();
 }
 </script>
