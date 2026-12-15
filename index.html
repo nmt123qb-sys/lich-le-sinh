@@ -2,23 +2,32 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lịch lễ sinh</title>
   <style>
     body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; }
+    #dong-ho { font-size: 18px; color: #333; margin-bottom: 8px; }
+    #hom-nay { font-weight: bold; color: #b00020; }
+    .khung { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; margin-top: 16px; background: #fff; }
     th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
     th { background: #f0f0f0; }
+    tr.hom-nay td { background: #fff3cd; font-weight: bold; }
     button { padding: 8px 16px; font-size: 16px; cursor: pointer; margin-right: 8px; margin-top: 8px; }
   </style>
 </head>
 <body>
   <div id="noi-dung">
     <h1>Lịch lễ sinh</h1>
+    <div id="dong-ho"></div>
+    <p id="hom-nay"></p>
     <p id="tuan"></p>
-    <table>
-      <thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead>
-      <tbody id="bang"></tbody>
-    </table>
+    <div class="khung">
+      <table>
+        <thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead>
+        <tbody id="bang"></tbody>
+      </table>
+    </div>
   </div>
 
   <button onclick="taiCSV()">Tải lịch (CSV)</button>
@@ -26,7 +35,36 @@
   <button onclick="taiAnh()">Tải lịch (Ảnh PNG)</button>
 
 <script>
+const THU = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+const TZ = "Asia/Ho_Chi_Minh";
 let duLieu = null;
+
+// Hiển thị đồng hồ và ngày hôm nay theo giờ Việt Nam, cập nhật mỗi giây
+function capNhatThoiGian() {
+  const bayGio = new Date();
+  const gio = bayGio.toLocaleTimeString("vi-VN", { timeZone: TZ, hour12: false });
+  const ngay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(bayGio);   // dạng YYYY-MM-DD
+  const thuSo = new Date(ngay + "T12:00:00+07:00").getDay();
+  const ngayHienThi = bayGio.toLocaleDateString("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
+
+  document.getElementById("dong-ho").textContent = "Bây giờ: " + gio + " (giờ Việt Nam)";
+  document.getElementById("hom-nay").textContent = "Hôm nay: " + THU[thuSo] + ", " + ngayHienThi;
+  danhDauHomNay(ngay);
+}
+
+// Tô sáng dòng của ngày hôm nay trong bảng
+function danhDauHomNay(ngayISO) {
+  if (!duLieu) return;
+  const [y, m, d] = ngayISO.split("-");
+  const chuoi = `(${d}/${m})`;
+  document.querySelectorAll("#bang tr").forEach(tr => {
+    tr.classList.toggle("hom-nay", tr.dataset.thu && tr.dataset.thu.includes(chuoi));
+  });
+}
+
+capNhatThoiGian();
+setInterval(capNhatThoiGian, 1000);
 
 fetch('lich.json?' + Date.now())
   .then(r => r.json())
@@ -36,6 +74,7 @@ fetch('lich.json?' + Date.now())
     const bang = document.getElementById('bang');
     (d.ngay || []).forEach(n => {
       const tr = document.createElement('tr');
+      tr.dataset.thu = n.thu;
       const tdNgay = document.createElement('td');
       const tdNguoi = document.createElement('td');
       tdNgay.textContent = n.thu;
@@ -43,10 +82,28 @@ fetch('lich.json?' + Date.now())
       tr.append(tdNgay, tdNguoi);
       bang.appendChild(tr);
     });
+    capNhatThoiGian();
   })
   .catch(() => alert('Không đọc được lich.json'));
 
-// Nạp thư viện từ nhiều nguồn, thử lần lượt cho đến khi được
+function taiCSV() {
+  const a = document.createElement('a');
+  a.href = 'lich.csv';
+  a.download = 'lich_le_sinh.csv';
+  a.click();
+}
+
+const URL_DOCX = [
+  'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
+  'https://cdn.jsdelivr.net/npm/docx@8.5.0/dist/index.iife.js',
+  'https://unpkg.com/docx@8.5.0/build/index.umd.js',
+  'https://unpkg.com/docx@8.5.0/dist/index.iife.js',
+];
+const URL_H2C = [
+  'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+  'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js',
+];
+
 function napThuVien(urls, tenBien) {
   return new Promise((resolve, reject) => {
     if (window[tenBien]) return resolve(window[tenBien]);
@@ -61,24 +118,6 @@ function napThuVien(urls, tenBien) {
     };
     thu();
   });
-}
-
-const URL_DOCX = [
-  'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
-  'https://cdn.jsdelivr.net/npm/docx@8.5.0/dist/index.iife.js',
-  'https://unpkg.com/docx@8.5.0/build/index.umd.js',
-  'https://unpkg.com/docx@8.5.0/dist/index.iife.js',
-];
-const URL_H2C = [
-  'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
-  'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js',
-];
-
-function taiCSV() {
-  const a = document.createElement('a');
-  a.href = 'lich.csv';
-  a.download = 'lich_le_sinh.csv';
-  a.click();
 }
 
 async function taiWord() {
@@ -103,7 +142,6 @@ async function taiWord() {
         children: [
           new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
           new Paragraph(duLieu.tuan || ''),
-          // Đơn vị phần trăm của docx là 1/50 %, nên 100% = 5000
           new Table({ width: { size: 5000, type: WidthType.PERCENTAGE }, rows: dong }),
         ],
       }],
