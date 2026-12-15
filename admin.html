@@ -2,60 +2,106 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin lịch lễ sinh</title>
   <style>
     body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; }
-    input { width: 100%; padding: 6px; box-sizing: border-box; }
+    input, select { width: 100%; padding: 6px; box-sizing: border-box; }
     table { border-collapse: collapse; width: 100%; margin-top: 12px; }
     th, td { border: 1px solid #ccc; padding: 6px; vertical-align: top; }
     th { background: #f0f0f0; }
-    button { padding: 8px 14px; margin-right: 8px; cursor: pointer; }
+    button { padding: 8px 14px; margin-right: 8px; margin-top: 6px; cursor: pointer; }
+    .chip { display: inline-block; background: #e8f0fe; border-radius: 12px; padding: 2px 8px; margin: 2px; font-size: 14px; }
+    .chip button { padding: 0 6px; margin: 0; font-size: 12px; }
+    #trangthai { font-weight: bold; margin-top: 8px; }
     #msg { margin-top: 12px; font-weight: bold; white-space: pre-line; }
     #loi { margin-top: 8px; color: #b00020; white-space: pre-line; }
+    #khoa { border: 1px solid #ccc; padding: 12px; margin-bottom: 12px; }
+    .an { display: none; }
   </style>
 </head>
 <body>
   <h1>Admin - Phân lịch</h1>
-  <p>Token GitHub: <input id="token" type="password" placeholder="Dán token vào đây (chỉ lưu trên máy này)"></p>
-  <p id="tuan"></p>
-  <table>
-    <thead><tr><th>Ngày</th><th>Lễ sinh A (cách nhau bằng dấu phẩy)</th><th>Lễ sinh B (cách nhau bằng dấu phẩy)</th></tr></thead>
-    <tbody id="bang"></tbody>
-  </table>
-  <p>
-    <button onclick="kiemTraTay()">Kiểm tra quy tắc</button>
-    <button onclick="apDung()">Áp dụng</button>
-    <button onclick="traTuDong()">Trả về bot xếp tự động</button>
-    <button onclick="tai()">Tải lại</button>
-  </p>
+
+  <div id="khoa">
+    <p>Mật khẩu: <input id="matkhau" type="password" placeholder="Nhập mật khẩu"></p>
+    <p class="an" id="khoaToken">Lần đầu trên máy này, dán token GitHub:<br>
+      <input id="token" type="password" placeholder="github_pat_..."></p>
+    <button onclick="moKhoa()">Mở khóa</button>
+    <div id="msgKhoa"></div>
+  </div>
+
+  <div id="khuLichAdmin" class="an">
+    <p id="trangthai"></p>
+    <p id="tuan"></p>
+    <table>
+      <thead><tr><th>Ngày</th><th>Lễ sinh A</th><th>Lễ sinh B</th></tr></thead>
+      <tbody id="bang"></tbody>
+    </table>
+    <p>
+      <button onclick="kiemTraTay()">Kiểm tra quy tắc</button>
+      <button onclick="apDung()">Áp dụng</button>
+      <button onclick="traTuDong()">Trả về bot xếp tự động</button>
+      <button onclick="tai()">Tải lại</button>
+    </p>
+  </div>
+
   <div id="msg"></div>
   <div id="loi"></div>
 
 <script>
+const MAT_KHAU = "minh1611";
 const OWNER = "nmt123qb-sys", REPO = "lich-le-sinh";
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
-const SO_NGUOI = [2, 2, 2, 2, 2, 4, 4];   // thứ 2 đến chủ nhật
+const SO_NGUOI = [2, 2, 2, 2, 2, 4, 4];
 const MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-let du = null, shaJson = null, shaCsv = null, DS = null;
+let du = null, shaJson = null, shaCsv = null, DS = null, TOKEN = "";
 const $ = id => document.getElementById(id);
-
-$("token").value = localStorage.getItem("gh_token") || "";
-$("token").onchange = () => localStorage.setItem("gh_token", $("token").value.trim());
 
 function msg(t) { $("msg").textContent = t; }
 function loi(t) { $("loi").textContent = t; }
 
+// Lưu token trên máy, mã hóa nhẹ bằng mật khẩu (không lưu vào kho)
+function maHoaToken(t, pw) {
+  return btoa(unescape(encodeURIComponent(t.split("").map((c, i) =>
+    String.fromCharCode(c.charCodeAt(0) ^ pw.charCodeAt(i % pw.length))).join(""))));
+}
+function giaiMaToken(b64, pw) {
+  const raw = decodeURIComponent(escape(atob(b64)));
+  return raw.split("").map((c, i) =>
+    String.fromCharCode(c.charCodeAt(0) ^ pw.charCodeAt(i % pw.length))).join("");
+}
+
+async function moKhoa() {
+  const pw = $("matkhau").value;
+  if (pw !== MAT_KHAU) { $("msgKhoa").textContent = "Sai mật khẩu."; return; }
+  const luu = localStorage.getItem("gh_token_enc");
+  if (luu) {
+    TOKEN = giaiMaToken(luu, pw);
+  } else {
+    const t = $("token").value.trim();
+    if (!t) {
+      $("khoaToken").classList.remove("an");
+      $("msgKhoa").textContent = "Chưa có token trên máy này. Dán token rồi bấm Mở khóa lần nữa.";
+      return;
+    }
+    TOKEN = t;
+    localStorage.setItem("gh_token_enc", maHoaToken(t, pw));
+  }
+  $("khoa").classList.add("an");
+  $("khuLichAdmin").classList.remove("an");
+  tai();
+}
+
 function hd() {
   const h = { Accept: "application/vnd.github+json" };
-  const t = $("token").value.trim();
-  if (t) h.Authorization = "Bearer " + t;
+  if (TOKEN) h.Authorization = "Bearer " + TOKEN;
   return h;
 }
 
 function giaiMa(b64) {
   return decodeURIComponent(escape(atob(b64.replace(/\n/g, ""))));
 }
-
 function maHoa(text) {
   return btoa(unescape(encodeURIComponent(text)));
 }
@@ -63,9 +109,7 @@ function maHoa(text) {
 async function taiDanhSach() {
   try {
     DS = await (await fetch("danh_sach.json?" + Date.now())).json();
-  } catch (e) {
-    DS = null;
-  }
+  } catch (e) { DS = null; }
 }
 
 async function tai() {
@@ -85,42 +129,74 @@ async function tai() {
   }
 }
 
+// Danh sách người cho ô chọn: nhóm A hoặc B
+function dsNguoi(nhom) {
+  if (!DS) return [];
+  return (nhom === "A" ? DS.A : DS.B).map(p => p.ten);
+}
+
+// Mỗi ô là danh sách người đã chọn, có nút chọn thêm và nút xóa từng người
+function oChon(nhom, i, ds) {
+  const id = nhom + i;
+  const options = dsNguoi(nhom).map(t => `<option value="${t}">${t}</option>`).join("");
+  const chips = ds.map(t =>
+    `<span class="chip">${t} <button onclick="bo('${nhom}',${i},'${t}')">x</button></span>`).join("");
+  return `<div id="chips-${id}">${chips}</div>
+          <select id="sel-${id}" onchange="them('${nhom}',${i})">
+            <option value="">-- chọn thêm --</option>${options}
+          </select>`;
+}
+
 function hienThi() {
-  $("tuan").textContent = du.tuan + (du.thu_cong ? " (đang do admin phân)" : " (bot tự xếp)");
+  const laThuCong = !!du.thu_cong;
+  $("trangthai").textContent = "Trạng thái: " + (laThuCong ? "TÙY CHỈNH (đang do admin phân, bot sẽ bỏ qua)" : "BOT tự xếp");
+  $("trangthai").style.color = laThuCong ? "#b00020" : "#1a7f37";
+  $("tuan").textContent = du.tuan;
   $("bang").innerHTML = du.ngay.map((n, i) =>
-    `<tr><td>${n.thu}</td>
-         <td><input id="a${i}" value="${n.A.join(', ')}"></td>
-         <td><input id="b${i}" value="${n.B.join(', ')}"></td></tr>`
+    `<tr><td>${n.thu}</td><td>${oChon("A", i, n.A)}</td><td>${oChon("B", i, n.B)}</td></tr>`
   ).join("");
 }
 
-function tach(s) {
-  return s.split(",").map(x => x.trim()).filter(Boolean);
+// Thêm người vừa chọn vào ô
+function them(nhom, i) {
+  const sel = $("sel-" + nhom + i);
+  const ten = sel.value;
+  if (!ten) return;
+  const n = du.ngay[i];
+  const ds = nhom === "A" ? n.A : n.B;
+  if (!ds.includes(ten)) ds.push(ten);
+  hienThi();
 }
 
-function layDu() {
-  du.ngay.forEach((n, i) => {
-    n.A = tach($("a" + i).value);
-    n.B = tach($("b" + i).value);
-  });
-  return du;
+// Xóa một người khỏi ô
+function bo(nhom, i, ten) {
+  const n = du.ngay[i];
+  const ds = nhom === "A" ? n.A : n.B;
+  const k = ds.indexOf(ten);
+  if (k >= 0) ds.splice(k, 1);
+  hienThi();
 }
 
-// Kiểm tra toàn bộ quy tắc, trả về danh sách lỗi (rỗng = hợp lệ)
+function taoCSV(d) {
+  const esc = s => `"${String(s).replace(/"/g, '""')}"`;
+  const rows = [["Thứ", "Người phụ trách"],
+    ...d.ngay.map(n => [n.thu, [...n.A, ...n.B].join(", ")])];
+  return "\ufeff" + rows.map(r => r.map(esc).join(",")).join("\n");
+}
+
+// Kiểm tra quy tắc, trả về danh sách lỗi (rỗng = hợp lệ)
 function kiemTra(d) {
   const ds = [];
   if (!DS) return ["Không đọc được danh_sach.json nên không kiểm tra được quy tắc"];
   const nhomA = DS.A.map(p => p.ten), nhomB = DS.B.map(p => p.ten);
   const tatCa = [...DS.A, ...DS.B];
   const dem = {};
-
   d.ngay.forEach((n, i) => {
-    const cacNguoi = [...n.A.map(t => [t, "A"]), ...n.B.map(t => [t, "B"])];
-    const ten = cacNguoi.map(x => x[0]);
+    const ten = [...n.A, ...n.B];
     if (new Set(ten).size !== ten.length) ds.push(`${n.thu}: có người xếp 2 lần trong một ngày`);
     if (ten.length !== SO_NGUOI[i]) ds.push(`${n.thu}: có ${ten.length} người, cần ${SO_NGUOI[i]}`);
-    n.A.forEach(t => { if (!nhomA.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm A (kiểm tra lại tên)`); });
-    n.B.forEach(t => { if (!nhomB.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm B (kiểm tra lại tên)`); });
+    n.A.forEach(t => { if (!nhomA.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm A`); });
+    n.B.forEach(t => { if (!nhomB.includes(t)) ds.push(`${n.thu}: "${t}" không thuộc nhóm B`); });
     ten.forEach(t => {
       dem[t] = (dem[t] || 0) + 1;
       const p = tatCa.find(x => x.ten === t);
@@ -128,12 +204,10 @@ function kiemTra(d) {
         ds.push(`${n.thu}: ${t} không được giúp ngày này`);
     });
   });
-
   tatCa.forEach(p => {
     if (p.bat_buoc_T7 && !(d.ngay[5].A.includes(p.ten) || d.ngay[5].B.includes(p.ten)))
       ds.push(`${p.ten} bắt buộc có mặt thứ 7`);
   });
-
   const luot = DS.so_luot;
   DS.A.forEach(p => {
     const c = dem[p.ten] || 0;
@@ -147,21 +221,9 @@ function kiemTra(d) {
 }
 
 function kiemTraTay() {
-  try {
-    const d = layDu();
-    const ds = kiemTra(d);
-    loi(ds.length ? "Lỗi:\n- " + ds.join("\n- ") : "");
-    msg(ds.length ? "Lịch chưa đúng quy tắc." : "Lịch hợp lệ, có thể áp dụng.");
-  } catch (e) {
-    msg("Lỗi: " + e.message);
-  }
-}
-
-function taoCSV(d) {
-  const esc = s => `"${String(s).replace(/"/g, '""')}"`;
-  const rows = [["Thứ", "Người phụ trách"],
-    ...d.ngay.map(n => [n.thu, [...n.A, ...n.B].join(", ")])];
-  return "\ufeff" + rows.map(r => r.map(esc).join(",")).join("\n");
+  const ds = kiemTra(du);
+  loi(ds.length ? "Lỗi:\n- " + ds.join("\n- ") : "");
+  msg(ds.length ? "Lịch chưa đúng quy tắc." : "Lịch hợp lệ, có thể áp dụng.");
 }
 
 async function ghi(ten, noiDung, sha, thongBao) {
@@ -177,18 +239,17 @@ async function ghi(ten, noiDung, sha, thongBao) {
 
 async function apDung() {
   try {
-    if (!$("token").value.trim()) throw new Error("chưa nhập token");
-    const d = layDu();
-    const ds = kiemTra(d);
+    if (!TOKEN) throw new Error("chưa mở khóa");
+    const ds = kiemTra(du);
     if (ds.length && !confirm("Lịch có lỗi quy tắc:\n- " + ds.join("\n- ") + "\n\nVẫn áp dụng?")) {
       msg("Chưa áp dụng. Hãy sửa lỗi rồi thử lại.");
       return;
     }
-    d.thu_cong = true;
-    shaJson = await ghi("lich.json", JSON.stringify(d, null, 2), shaJson, "Admin: áp dụng lịch thủ công");
-    shaCsv = await ghi("lich.csv", taoCSV(d), shaCsv, "Admin: cập nhật CSV");
+    du.thu_cong = true;
+    shaJson = await ghi("lich.json", JSON.stringify(du, null, 2), shaJson, "Admin: áp dụng lịch thủ công");
+    shaCsv = await ghi("lich.csv", taoCSV(du), shaCsv, "Admin: cập nhật CSV");
     hienThi();
-    msg("Đã áp dụng. Trang chính sẽ cập nhật sau khoảng 1 phút (tải lại trang).");
+    msg("Đã áp dụng. Trang chính sẽ cập nhật sau khoảng 1 phút.");
     loi(ds.length ? "Lưu ý, lịch này còn vi phạm:\n- " + ds.join("\n- ") : "");
   } catch (e) {
     msg("Lỗi: " + e.message + ". Nếu báo lỗi sha, bấm Tải lại rồi thử lại.");
@@ -197,17 +258,15 @@ async function apDung() {
 
 async function traTuDong() {
   try {
-    if (!$("token").value.trim()) throw new Error("chưa nhập token");
-    const d = layDu();
-    d.thu_cong = false;
-    shaJson = await ghi("lich.json", JSON.stringify(d, null, 2), shaJson, "Admin: trả về bot xếp tự động");
-    msg("Đã trả về. Bot sẽ xếp lại khi chạy lần kế tiếp (bấm Run workflow để chạy ngay).");
+    if (!TOKEN) throw new Error("chưa mở khóa");
+    du.thu_cong = false;
+    shaJson = await ghi("lich.json", JSON.stringify(du, null, 2), shaJson, "Admin: trả về bot xếp tự động");
+    hienThi();
+    msg("Đã trả về bot xếp tự động. Bot sẽ xếp lại khi chạy lần kế tiếp.");
   } catch (e) {
     msg("Lỗi: " + e.message);
   }
 }
-
-tai();
 </script>
 </body>
 </html>
