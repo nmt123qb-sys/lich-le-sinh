@@ -3,12 +3,15 @@ import csv
 import random
 import datetime
 import os
+import urllib.request
+from collections import Counter
 
 TZ = datetime.timezone(datetime.timedelta(hours=7))
 TEN_THU = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 SO_NGUOI = [2, 2, 2, 2, 2, 4, 4]
 LICH_SU = "lich_su.json"
+URL_DOI_CA = "https://script.google.com/macros/s/AKfycbxtLjruqj8vuYRIe5JMYpzO7qfLfV7-lcwNGsNhTd-CNmb6aFZU1Pe86R3YX8Mp7Q7JtQ/exec"
 
 with open("danh_sach.json", encoding="utf-8") as f:
     ds = json.load(f)
@@ -67,6 +70,39 @@ def luot_trong_thang(su, thu_hai):
     return tong
 
 
+def doi_ca_da_duyet():
+    """Đếm đề nghị đổi ca đã được duyệt ('Đã xử lý') của từng người trong 28 ngày gần nhất."""
+    try:
+        url = URL_DOI_CA + "?" + str(int(datetime.datetime.now().timestamp()))
+        with urllib.request.urlopen(url, timeout=30) as r:
+            rows = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("Khong doc duoc danh sach doi ca, bo qua:", e)
+        return Counter()
+    moc = datetime.datetime.now(TZ) - datetime.timedelta(days=28)
+    dem = Counter()
+    for x in rows:
+        if x.get("trang_thai") != "Đã xử lý":
+            continue
+        try:
+            tg = datetime.datetime.fromisoformat(str(x.get("thoi_gian")).replace("Z", "+00:00"))
+            if tg.tzinfo is None:
+                tg = tg.replace(tzinfo=TZ)
+        except Exception:
+            continue
+        if tg >= moc:
+            dem[str(x.get("nguoi", "")).strip()] += 1
+    return dem
+
+
+def diem_cong_bang(su, thu_hai, doi):
+    """Điểm = lượt tuần trước - số đổi ca đã duyệt. Điểm cao thì được xếp sau."""
+    truoc = [k for k in su if k < thu_hai.isoformat()]
+    luot_truoc = Counter(su[max(truoc)]) if truoc else Counter()
+    ten = set(luot_truoc) | set(doi)
+    return {t: luot_truoc.get(t, 0) - doi.get(t, 0) for t in ten}
+
+
 def lien_ke(ten, d, lich):
     """Người này đã trực ngày liền trước hoặc liền sau chưa?"""
     for x in (d - 1, d + 1):
@@ -75,7 +111,7 @@ def lien_ke(ten, d, lich):
     return False
 
 
-def xep(rng, tong, so_lan=20000):
+def xep(rng, tong, cb, so_lan=20000):
     for _ in range(so_lan):
         dem = {p["ten"]: 0 for p, _ in DS}
         lich = {d: [] for d in range(7)}
@@ -98,9 +134,11 @@ def xep(rng, tong, so_lan=20000):
                     ok = False
                     break
                 rng.shuffle(ung)
-                # Ưu tiên người chưa đủ lượt tối thiểu, rồi người ít lượt nhất (tính cả tháng này)
-                ung.sort(key=lambda pg: (dem[pg[0]["ten"]] >= gioi_han(pg[1])[0],
-                                         dem[pg[0]["ten"]] + tong.get(pg[0]["ten"], 0)))
+                # Ưu tiên người chưa đủ lượt tối thiểu, rồi người ít lượt nhất,
+                # có tính lượt tháng này và điểm công bằng
+                ung.sort(key=lambda pg: (
+                    dem[pg[0]["ten"]] >= gioi_han(pg[1])[0],
+                    dem[pg[0]["ten"]] + tong.get(pg[0]["ten"], 0) + cb.get(pg[0]["ten"], 0)))
                 p = ung[0][0]
                 chon.append(p)
                 dem[p["ten"]] += 1
@@ -157,11 +195,14 @@ def main():
         return
 
     tong = luot_trong_thang(su, thu_hai)
+    doi = doi_ca_da_duyet()
+    cb = diem_cong_bang(su, thu_hai, doi)
+    print("Diem cong bang:", cb)
 
     lich = None
     for lan in range(10):
         rng = random.Random(thu_hai.toordinal() + lan)
-        candidate = xep(rng, tong)
+        candidate = xep(rng, tong, cb)
         if candidate is not None and kiem_tra(candidate):
             lich = candidate
             break
@@ -182,11 +223,12 @@ def main():
         "tuan": f"Tuần từ {thu_hai:%d/%m/%Y} đến {chu_nhat:%d/%m/%Y}",
         "thu_hai": thu_hai.isoformat(),
         "thu_cong": False,
-        "luu_y": (doc_json("lich.json", {}) or {}).get("luu_y"),
         "ngay": ngay,
     }
-    if du_lieu["luu_y"] is None:
-        del du_lieu["luu_y"]
+    luu_y = (doc_json("lich.json", {}) or {}).get("luu_y")
+    if luu_y:
+        du_lieu["luu_y"] = luu_y
+
     with open("lich.json", "w", encoding="utf-8") as f:
         json.dump(du_lieu, f, ensure_ascii=False, indent=2)
 
