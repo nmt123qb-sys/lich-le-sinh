@@ -38,7 +38,14 @@
 
   <div id="khuAdmin" class="an">
     <div class="khung">
-      <h2>1. Phân lịch tuần</h2>
+      <h2>1. Đề nghị đổi ca</h2>
+      <p class="nho">Danh sách do người trực gửi từ trang chính. Sau khi đổi lịch ở mục 2, bấm "Đã xử lý".</p>
+      <div id="dsDoiCa">Đang tải...</div>
+      <p><button onclick="taiDoiCa()">Tải lại danh sách đề nghị</button></p>
+    </div>
+
+    <div class="khung">
+      <h2>2. Phân lịch tuần</h2>
       <p>
         Ngày thứ 2 của tuần:
         <input type="date" id="ngayDau" onchange="doiNgayDau(this.value)">
@@ -51,7 +58,7 @@
         <tbody id="bang"></tbody>
       </table>
       <div id="dem"></div>
-      <p class="nho">Số lượt hiện đúng màu xanh, sai giới hạn sẽ hiện màu đỏ (dạng: tên: số lượt/tối thiểu-tối đa).</p>
+      <p class="nho">Số lượt màu xanh là đúng giới hạn, màu đỏ là sai (dạng: tên: số lượt/tối thiểu-tối đa).</p>
       <p>
         <button onclick="kiemTraTay()">Kiểm tra quy tắc</button>
         <button onclick="apDung()">Áp dụng</button>
@@ -61,14 +68,14 @@
     </div>
 
     <div class="khung">
-      <h2>2. Lưu ý cuối trang</h2>
+      <h2>3. Lưu ý cuối trang</h2>
       <p class="nho">Nội dung này hiện ở cuối trang chính và trong file Word. Để trống nếu không cần hiện.</p>
       <textarea id="luuYAdmin" placeholder="Ví dụ: Mọi thay đổi xin báo trước Chủ nhật."></textarea>
-      <p class="nho">Bấm Áp dụng ở mục 1 để lưu lại nội dung này.</p>
+      <p class="nho">Bấm Áp dụng ở mục 2 để lưu lại nội dung này.</p>
     </div>
 
     <div class="khung">
-      <h2>3. Quản lý danh sách người</h2>
+      <h2>4. Quản lý danh sách người</h2>
       <p class="nho">Tạm nghỉ: bot và lịch tay đều không xếp người này. Ngày bận: bot không xếp người này vào ngày đó. Đổi tên không tự sửa lịch đã có.</p>
       <table>
         <thead><tr><th>Tên</th><th>Nhóm</th><th>Tạm nghỉ</th><th>Ngày bận</th><th>Ghi chú</th><th></th></tr></thead>
@@ -81,12 +88,6 @@
       </p>
       <p><button onclick="luuNguoi()">Lưu danh sách người</button> <span id="trangThaiLuu" class="canh"></span></p>
     </div>
-
-    <div class="khung">
-      <h2>4. Đề nghị đổi ca</h2>
-      <p class="nho">Người trực gửi đề nghị qua nút "Đề nghị đổi ca" trên trang chính, các đề nghị hiện trong mục Issues của kho. Khi đồng ý, hãy sửa tên trong mục 1 rồi bấm Áp dụng, sau đó đóng issue.</p>
-      <p><a href="https://github.com/nmt123qb-sys/lich-le-sinh/issues" target="_blank">Mở danh sách đề nghị đổi ca</a></p>
-    </div>
   </div>
 
   <div id="msg"></div>
@@ -94,20 +95,23 @@
 
 <script>
 const MAT_KHAU = "minh1611";
+const URL_DOI_CA = "https://script.google.com/macros/s/AKfycbxtLjruqj8vuYRIe5JMYpzO7qfLfV7-lcwNGsNhTd-CNmb6aFZU1Pe86R3YX8Mp7Q7JtQ/exec";
 const OWNER = "nmt123qb-sys", REPO = "lich-le-sinh";
 const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
 const SO_NGUOI = [2, 2, 2, 2, 2, 4, 4];
 const MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const THU_TEN = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 const NGAY_BAN = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const TZ = "Asia/Ho_Chi_Minh";
 let du = null, shaJson = null, shaCsv = null, shaDS = null;
 let DS = null, dsSua = null, daSua = false, TOKEN = "";
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function msg(t) { $("msg").textContent = t; }
 function loi(t) { $("loi").textContent = t; }
 
-// ===== Mở khóa: token lưu trên máy, mã hóa nhẹ bằng mật khẩu =====
+// ===== Mở khóa =====
 function maHoaToken(t, pw) {
   return btoa(unescape(encodeURIComponent(t.split("").map((c, i) =>
     String.fromCharCode(c.charCodeAt(0) ^ pw.charCodeAt(i % pw.length))).join(""))));
@@ -147,6 +151,38 @@ function hd() {
 function giaiMa(b64) { return decodeURIComponent(escape(atob(b64.replace(/\n/g, "")))); }
 function maHoa(text) { return btoa(unescape(encodeURIComponent(text))); }
 
+// ===== Đề nghị đổi ca (Google Sheet) =====
+async function taiDoiCa() {
+  try {
+    const rows = await (await fetch(URL_DOI_CA + "?" + Date.now())).json();
+    if (!rows.length) { $("dsDoiCa").textContent = "Chưa có đề nghị nào."; return; }
+    const moi = [...rows].reverse();
+    $("dsDoiCa").innerHTML = `<table><thead><tr><th>Thời gian</th><th>Người đề nghị</th><th>Ngày</th><th>Đổi với</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>` +
+      moi.map(x => `<tr>
+        <td>${esc(new Date(x.thoi_gian).toLocaleString("vi-VN", { timeZone: TZ }))}</td>
+        <td>${esc(x.nguoi)}</td><td>${esc(x.ngay)}</td><td>${esc(x.voi)}</td><td>${esc(x.ly_do)}</td>
+        <td style="color:${x.trang_thai === "Chờ xử lý" ? "#b00020" : "#1a7f37"};font-weight:bold">${esc(x.trang_thai)}</td>
+        <td>${x.trang_thai === "Chờ xử lý" ? `<button onclick="xongDoiCa('${esc(x.id)}')">Đã xử lý</button>` : ""}</td>
+      </tr>`).join("") + "</tbody></table>";
+  } catch (e) {
+    $("dsDoiCa").textContent = "Không tải được danh sách đề nghị: " + e.message;
+  }
+}
+
+async function xongDoiCa(id) {
+  if (!confirm("Đánh dấu đề nghị này là đã xử lý?")) return;
+  try {
+    await fetch(URL_DOI_CA, {
+      method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ action: "xong", id, mat_khau: MAT_KHAU })
+    });
+    setTimeout(taiDoiCa, 1500);
+  } catch (e) {
+    msg("Lỗi đánh dấu: " + e.message);
+  }
+}
+
 // ===== Ngày tháng =====
 const pad = n => String(n).padStart(2, "0");
 const fmtNgay = d => pad(d.getDate()) + "/" + pad(d.getMonth() + 1);
@@ -154,11 +190,10 @@ const fmtNgayDu = d => fmtNgay(d) + "/" + d.getFullYear();
 const isoNgay = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 
 function homNayVN() {
-  const s = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const s = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
-
 function thuHaiCua(dt) {
   const lui = (dt.getDay() + 6) % 7;
   return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - lui);
@@ -214,6 +249,7 @@ async function tai() {
     hienThi();
     msg("Đã tải dữ liệu.");
     loi("");
+    taiDoiCa();
   } catch (e) {
     msg("Lỗi tải: " + e.message);
   }
@@ -227,9 +263,9 @@ function dsNguoi(nhom) {
 
 function oChon(nhom, i, ds) {
   const id = nhom + i;
-  const options = dsNguoi(nhom).map(t => `<option value="${t}">${t}</option>`).join("");
+  const options = dsNguoi(nhom).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
   const chips = ds.map(t =>
-    `<span class="chip">${t} <button onclick="bo('${nhom}',${i},'${t}')">x</button></span>`).join("");
+    `<span class="chip">${esc(t)} <button onclick="bo('${nhom}',${i},'${esc(t)}')">x</button></span>`).join("");
   return `<div id="chips-${id}">${chips}</div>
           <select id="sel-${id}" onchange="them('${nhom}',${i})">
             <option value="">-- chọn thêm --</option>${options}
@@ -244,12 +280,11 @@ function hienThi() {
   if (du.thu_hai) $("ngayDau").value = du.thu_hai;
   $("luuYAdmin").value = du.luu_y || "";
   $("bang").innerHTML = du.ngay.map((n, i) =>
-    `<tr><td>${n.thu}</td><td>${oChon("A", i, n.A)}</td><td>${oChon("B", i, n.B)}</td></tr>`
+    `<tr><td>${esc(n.thu)}</td><td>${oChon("A", i, n.A)}</td><td>${oChon("B", i, n.B)}</td></tr>`
   ).join("");
   hienDem();
 }
 
-// Số lượt của từng người, đổi màu khi ngoài giới hạn
 function hienDem() {
   if (!du || !DS) return;
   const dem = {};
@@ -259,7 +294,7 @@ function hienDem() {
     const c = dem[p.ten] || 0;
     const L = DS.so_luot[g];
     const ok = c >= L.min && c <= L.max;
-    return `<span style="color:${ok ? "#1a7f37" : "#b00020"};font-weight:bold;margin-right:14px">${p.ten}: ${c}/${L.min}-${L.max}</span>`;
+    return `<span style="color:${ok ? "#1a7f37" : "#b00020"};font-weight:bold;margin-right:14px">${esc(p.ten)}: ${c}/${L.min}-${L.max}</span>`;
   }).join("");
 }
 
@@ -304,7 +339,7 @@ function renderNguoi() {
       p.bat_buoc_T7 ? "Bắt buộc thứ 7" : ""
     ].filter(Boolean).join("; ");
     return `<tr>
-      <td><input value="${p.ten}" onchange="doiTen(${i},this.value)"></td>
+      <td><input value="${esc(p.ten)}" onchange="doiTen(${i},this.value)"></td>
       <td><select onchange="doiNhom(${i},this.value)">
         <option value="A"${r.g === "A" ? " selected" : ""}>A</option>
         <option value="B"${r.g === "B" ? " selected" : ""}>B</option></select></td>
@@ -382,7 +417,7 @@ async function luuNguoi() {
   }
 }
 
-// ===== Kiểm tra quy tắc và lưu lịch =====
+// ===== Kiểm tra quy tắc, lưu lịch =====
 function kiemTra(lich) {
   const ds = [];
   if (!DS) return ["Không đọc được danh sách người"];
@@ -406,7 +441,6 @@ function kiemTra(lich) {
         ds.push(`${n.thu}: ${t} báo bận ngày này`);
     });
   });
-  // Không trực hai ngày liên tiếp
   for (let i = 0; i < 6; i++) {
     const hom = [...lich.ngay[i].A, ...lich.ngay[i].B];
     const mai = [...lich.ngay[i + 1].A, ...lich.ngay[i + 1].B];
@@ -435,10 +469,10 @@ function kiemTraTay() {
 }
 
 function taoCSV(d) {
-  const esc = s => `"${String(s).replace(/"/g, '""')}"`;
+  const escCsv = s => `"${String(s).replace(/"/g, '""')}"`;
   const rows = [["Thứ", "Người phụ trách"],
     ...d.ngay.map(n => [n.thu, [...n.A, ...n.B].join(", ")])];
-  return "\ufeff" + rows.map(r => r.map(esc).join(",")).join("\n");
+  return "\ufeff" + rows.map(r => r.map(escCsv).join(",")).join("\n");
 }
 
 async function ghi(ten, noiDung, sha, thongBao) {
