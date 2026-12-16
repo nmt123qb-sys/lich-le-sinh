@@ -1,34 +1,94 @@
-async function taiDoiCa() {
-  try {
-    const rows = await (await fetch(URL_DOI_CA + "?" + Date.now())).json();
-    if (!rows.length) { $("dsDoiCa").textContent = "Chưa có đề nghị nào."; return; }
-    const moi = [...rows].reverse();
-    const mau = s => s === "Chờ xử lý" ? "#b00020" : s === "Đã xử lý" ? "#1a7f37" : "#777";
-    $("dsDoiCa").innerHTML = `<table><thead><tr><th>Thời gian</th><th>Người đề nghị</th><th>Ngày</th><th>Đổi với</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>` +
-      moi.map(x => `<tr>
-        <td>${esc(new Date(x.thoi_gian).toLocaleString("vi-VN", { timeZone: TZ }))}</td>
-        <td>${esc(x.nguoi)}</td><td>${esc(x.ngay)}</td><td>${esc(x.voi)}</td><td>${esc(x.ly_do)}</td>
-        <td style="color:${mau(x.trang_thai)};font-weight:bold">${esc(x.trang_thai)}</td>
-        <td>${x.trang_thai === "Chờ xử lý"
-          ? `<button onclick="xuLyDoiCa('${esc(x.id)}','xong')">Đã xử lý</button><button onclick="xuLyDoiCa('${esc(x.id)}','tu_choi')">Từ chối</button>`
-          : ""}</td>
-      </tr>`).join("") + "</tbody></table>";
-  } catch (e) {
-    $("dsDoiCa").textContent = "Không tải được danh sách đề nghị: " + e.message;
-  }
-}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin lịch lễ sinh</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1000px; margin: 30px auto; padding: 0 16px; }
+    input, select, textarea { padding: 6px; box-sizing: border-box; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ccc; padding: 6px; vertical-align: top; }
+    th { background: #f0f0f0; }
+    button { padding: 8px 14px; margin-right: 8px; margin-top: 6px; cursor: pointer; }
+    .chip { display: inline-block; background: #e8f0fe; border-radius: 12px; padding: 2px 8px; margin: 2px; font-size: 14px; }
+    .chip button { padding: 0 6px; margin: 0; font-size: 12px; }
+    .nho { font-size: 12px; color: #555; }
+    .ban { display: inline-block; margin-right: 6px; font-size: 13px; }
+    #trangthai { font-weight: bold; margin-top: 8px; }
+    #dem { margin-top: 10px; line-height: 1.9; }
+    #msg { margin-top: 12px; font-weight: bold; white-space: pre-line; }
+    #loi { margin-top: 8px; color: #b00020; white-space: pre-line; }
+    .khung { border: 1px solid #ccc; padding: 12px; margin-top: 16px; }
+    .an { display: none; }
+    .canh { color: #b00020; font-weight: bold; }
+    #luuYAdmin { width: 100%; min-height: 80px; font-family: Arial, sans-serif; }
+  </style>
+</head>
+<body>
+  <h1>Admin - Phân lịch</h1>
 
-async function xuLyDoiCa(id, action) {
-  const nhan = action === "xong" ? "đã xử lý" : "từ chối";
-  if (!confirm(`Đánh dấu đề nghị này là ${nhan}?`)) return;
-  try {
-    await fetch(URL_DOI_CA, {
-      method: "POST", mode: "no-cors",
-      headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ action, id, mat_khau: MAT_KHAU })
-    });
-    setTimeout(taiDoiCa, 1500);
-  } catch (e) {
-    msg("Lỗi đánh dấu: " + e.message);
-  }
-}
+  <div id="khoa" class="khung">
+    <p>Mật khẩu: <input id="matkhau" type="password" placeholder="Nhập mật khẩu"></p>
+    <p id="khoaToken" class="an">Lần đầu trên máy này, dán token GitHub:<br>
+      <input id="token" type="password" placeholder="github_pat_..." style="width:100%"></p>
+    <button onclick="moKhoa()">Mở khóa</button>
+    <div id="msgKhoa"></div>
+  </div>
+
+  <div id="khuAdmin" class="an">
+    <div class="khung">
+      <h2>1. Đề nghị đổi ca</h2>
+      <p class="nho">Danh sách do người trực gửi từ trang chính. Sau khi đổi lịch ở mục 2, bấm "Đã xử lý".</p>
+      <div id="dsDoiCa">Đang tải...</div>
+      <p><button onclick="taiDoiCa()">Tải lại danh sách đề nghị</button></p>
+    </div>
+
+    <div class="khung">
+      <h2>2. Phân lịch tuần</h2>
+      <p>
+        Ngày thứ 2 của tuần:
+        <input type="date" id="ngayDau" onchange="doiNgayDau(this.value)">
+        <button onclick="veTuanHienTai()">Về tuần hiện tại</button>
+      </p>
+      <p id="trangthai"></p>
+      <p id="tuan"></p>
+      <table>
+        <thead><tr><th>Ngày</th><th>Lễ sinh A</th><th>Lễ sinh B</th></tr></thead>
+        <tbody id="bang"></tbody>
+      </table>
+      <div id="dem"></div>
+      <p class="nho">Số lượt màu xanh là đúng giới hạn, màu đỏ là sai (dạng: tên: số lượt/tối thiểu-tối đa).</p>
+      <p>
+        <button onclick="kiemTraTay()">Kiểm tra quy tắc</button>
+        <button onclick="apDung()">Áp dụng</button>
+        <button onclick="traTuDong()">Trả về bot xếp tự động</button>
+        <button onclick="tai()">Tải lại</button>
+      </p>
+    </div>
+
+    <div class="khung">
+      <h2>3. Lưu ý cuối trang</h2>
+      <p class="nho">Nội dung này hiện ở cuối trang chính và trong file Word. Để trống nếu không cần hiện.</p>
+      <textarea id="luuYAdmin" placeholder="Ví dụ: Mọi thay đổi xin báo trước Chủ nhật."></textarea>
+      <p class="nho">Bấm Áp dụng ở mục 2 để lưu lại nội dung này.</p>
+    </div>
+
+    <div class="khung">
+      <h2>4. Quản lý danh sách người</h2>
+      <p class="nho">Tạm nghỉ: bot và lịch tay đều không xếp người này. Ngày bận: bot không xếp người này vào ngày đó. Đổi tên không tự sửa lịch đã có.</p>
+      <table>
+        <thead><tr><th>Tên</th><th>Nhóm</th><th>Tạm nghỉ</th><th>Ngày bận</th><th>Ghi chú</th><th></th></tr></thead>
+        <tbody id="bangNguoi"></tbody>
+      </table>
+      <p><b>Thêm người mới:</b><br>
+        <input id="themTen" placeholder="Họ và tên" style="width:300px">
+        <select id="themNhom"><option value="A">Nhóm A</option><option value="B">Nhóm B</option></select>
+        <button onclick="themNguoiMoi()">Thêm</button>
+      </p>
+      <p><button onclick="luuNguoi()">Lưu danh sách người</button> <span id="trangThaiLuu" class="canh"></span></p>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="loi"></div>
