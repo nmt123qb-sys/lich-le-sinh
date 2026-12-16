@@ -17,6 +17,6 @@ jobs:
       - run: |
           git config user.name "bot-lich"
           git config user.email "bot@example.com"
-          git add lich.json lich.csv
+          git add lich.json lich.csv lich_su.json
           git commit -m "Cap nhat lich tuan" || echo "Khong co thay doi"
           git push
