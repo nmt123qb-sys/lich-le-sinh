@@ -16,6 +16,7 @@
     .nho { font-size: 12px; color: #555; }
     .ban { display: inline-block; margin-right: 6px; font-size: 13px; }
     #trangthai { font-weight: bold; margin-top: 8px; }
+    #dem { margin-top: 10px; line-height: 1.9; }
     #msg { margin-top: 12px; font-weight: bold; white-space: pre-line; }
     #loi { margin-top: 8px; color: #b00020; white-space: pre-line; }
     .khung { border: 1px solid #ccc; padding: 12px; margin-top: 16px; }
@@ -49,6 +50,8 @@
         <thead><tr><th>Ngày</th><th>Lễ sinh A</th><th>Lễ sinh B</th></tr></thead>
         <tbody id="bang"></tbody>
       </table>
+      <div id="dem"></div>
+      <p class="nho">Số lượt hiện đúng màu xanh, sai giới hạn sẽ hiện màu đỏ (dạng: tên: số lượt/tối thiểu-tối đa).</p>
       <p>
         <button onclick="kiemTraTay()">Kiểm tra quy tắc</button>
         <button onclick="apDung()">Áp dụng</button>
@@ -77,6 +80,12 @@
         <button onclick="themNguoiMoi()">Thêm</button>
       </p>
       <p><button onclick="luuNguoi()">Lưu danh sách người</button> <span id="trangThaiLuu" class="canh"></span></p>
+    </div>
+
+    <div class="khung">
+      <h2>4. Đề nghị đổi ca</h2>
+      <p class="nho">Người trực gửi đề nghị qua nút "Đề nghị đổi ca" trên trang chính, các đề nghị hiện trong mục Issues của kho. Khi đồng ý, hãy sửa tên trong mục 1 rồi bấm Áp dụng, sau đó đóng issue.</p>
+      <p><a href="https://github.com/nmt123qb-sys/lich-le-sinh/issues" target="_blank">Mở danh sách đề nghị đổi ca</a></p>
     </div>
   </div>
 
@@ -237,6 +246,21 @@ function hienThi() {
   $("bang").innerHTML = du.ngay.map((n, i) =>
     `<tr><td>${n.thu}</td><td>${oChon("A", i, n.A)}</td><td>${oChon("B", i, n.B)}</td></tr>`
   ).join("");
+  hienDem();
+}
+
+// Số lượt của từng người, đổi màu khi ngoài giới hạn
+function hienDem() {
+  if (!du || !DS) return;
+  const dem = {};
+  du.ngay.forEach(n => [...n.A, ...n.B].forEach(t => { dem[t] = (dem[t] || 0) + 1; }));
+  const danhSach = [...DS.A.map(p => [p, "A"]), ...DS.B.map(p => [p, "B"])].filter(([p]) => !p.tam_nghi);
+  $("dem").innerHTML = "<b>Số lượt:</b><br>" + danhSach.map(([p, g]) => {
+    const c = dem[p.ten] || 0;
+    const L = DS.so_luot[g];
+    const ok = c >= L.min && c <= L.max;
+    return `<span style="color:${ok ? "#1a7f37" : "#b00020"};font-weight:bold;margin-right:14px">${p.ten}: ${c}/${L.min}-${L.max}</span>`;
+  }).join("");
 }
 
 function them(nhom, i) {
@@ -359,13 +383,13 @@ async function luuNguoi() {
 }
 
 // ===== Kiểm tra quy tắc và lưu lịch =====
-function kiemTra(d) {
+function kiemTra(lich) {
   const ds = [];
   if (!DS) return ["Không đọc được danh sách người"];
   const nhomA = DS.A.map(p => p.ten), nhomB = DS.B.map(p => p.ten);
   const tatCa = [...DS.A, ...DS.B];
   const dem = {};
-  d.ngay.forEach((n, i) => {
+  lich.ngay.forEach((n, i) => {
     const ten = [...n.A, ...n.B];
     if (new Set(ten).size !== ten.length) ds.push(`${n.thu}: có người xếp 2 lần trong một ngày`);
     if (ten.length !== SO_NGUOI[i]) ds.push(`${n.thu}: có ${ten.length} người, cần ${SO_NGUOI[i]}`);
@@ -382,7 +406,14 @@ function kiemTra(d) {
         ds.push(`${n.thu}: ${t} báo bận ngày này`);
     });
   });
-  const thu7 = [...d.ngay[5].A, ...d.ngay[5].B];
+  // Không trực hai ngày liên tiếp
+  for (let i = 0; i < 6; i++) {
+    const hom = [...lich.ngay[i].A, ...lich.ngay[i].B];
+    const mai = [...lich.ngay[i + 1].A, ...lich.ngay[i + 1].B];
+    hom.filter(t => mai.includes(t)).forEach(t =>
+      ds.push(`${t} trực hai ngày liên tiếp (${lich.ngay[i].thu} và ${lich.ngay[i + 1].thu})`));
+  }
+  const thu7 = [...lich.ngay[5].A, ...lich.ngay[5].B];
   tatCa.forEach(p => {
     if (p.bat_buoc_T7 && !p.tam_nghi && !thu7.includes(p.ten))
       ds.push(`${p.ten} bắt buộc có mặt thứ 7`);
@@ -421,7 +452,6 @@ async function ghi(ten, noiDung, sha, thongBao) {
   return j.content.sha;
 }
 
-// Lấy nội dung ô lưu ý vào dữ liệu trước khi ghi
 function layLuuY() {
   const v = $("luuYAdmin").value.trim();
   if (v) du.luu_y = v; else delete du.luu_y;
