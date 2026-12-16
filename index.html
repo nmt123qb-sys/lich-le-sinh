@@ -16,6 +16,7 @@
     button { padding: 8px 16px; font-size: 16px; cursor: pointer; margin-right: 8px; margin-top: 8px; }
     #luuY { margin-top: 24px; padding: 12px; background: #f7f7f7; border-left: 4px solid #1a73e8; white-space: pre-line; }
     #luuY:empty { display: none; }
+    .ghichu { font-size: 14px; color: #555; margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -35,6 +36,8 @@
   <button onclick="taiCSV()">Tải lịch (CSV)</button>
   <button onclick="taiWord()">Tải lịch (Word)</button>
   <button onclick="taiAnh()">Tải lịch (Ảnh PNG)</button>
+  <button onclick="deNghiDoiCa()">Đề nghị đổi ca</button>
+  <p class="ghichu">Đề nghị đổi ca cần tài khoản GitHub. Quản trị viên sẽ xem và xử lý trong mục Issues của kho.</p>
 
 <script>
 const THU = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
@@ -81,11 +84,25 @@ fetch('lich.json?' + Date.now())
       tr.append(tdNgay, tdNguoi);
       bang.appendChild(tr);
     });
-    // Lưu ý cuối trang (chỉ hiện khi có nội dung)
     document.getElementById('luuY').textContent = d.luu_y || '';
     capNhatThoiGian();
   })
   .catch(() => alert('Không đọc được lich.json'));
+
+function deNghiDoiCa() {
+  const nguoi = prompt("Họ và tên của bạn (đúng như trong lịch):");
+  if (!nguoi) return;
+  const ngay = prompt("Ngày bạn muốn đổi (ví dụ: Thứ 5 (24/12)):");
+  if (!ngay) return;
+  const voi = prompt("Đổi với ai (tên người nhận ca):");
+  if (!voi) return;
+  const lyDo = prompt("Lý do (không bắt buộc):") || "";
+  const tieuDe = `Đổi ca: ${nguoi} - ${ngay} với ${voi}`;
+  const noiDung = `Người đề nghị: ${nguoi}\nNgày muốn đổi: ${ngay}\nĐổi với: ${voi}\nLý do: ${lyDo}\n\n(Quản trị viên: kiểm tra và cập nhật lịch trên trang admin nếu đồng ý.)`;
+  const url = "https://github.com/nmt123qb-sys/lich-le-sinh/issues/new?title=" +
+    encodeURIComponent(tieuDe) + "&body=" + encodeURIComponent(noiDung);
+  window.open(url, "_blank");
+}
 
 function taiCSV() {
   const a = document.createElement('a');
