@@ -45,7 +45,6 @@ def doc_json(path, mac):
 
 
 def cap_nhat_lich_su():
-    """Ghi số lượt của tuần đang hiển thị vào lich_su.json, nếu tuần đó chưa có."""
     su = doc_json(LICH_SU, {})
     lich = doc_json("lich.json", None)
     if lich and lich.get("thu_hai") and lich.get("ngay") and lich["thu_hai"] not in su:
@@ -60,7 +59,6 @@ def cap_nhat_lich_su():
 
 
 def luot_trong_thang(su, thu_hai):
-    """Tổng số lượt của mỗi người trong các tuần đã qua của cùng tháng."""
     thang = thu_hai.isoformat()[:7]
     tong = {}
     for ngay_dau, dem in su.items():
@@ -71,7 +69,6 @@ def luot_trong_thang(su, thu_hai):
 
 
 def doi_ca_da_duyet():
-    """Đếm đề nghị đổi ca đã được duyệt ('Đã xử lý') của từng người trong 28 ngày gần nhất."""
     try:
         url = URL_DOI_CA + "?" + str(int(datetime.datetime.now().timestamp()))
         with urllib.request.urlopen(url, timeout=30) as r:
@@ -96,7 +93,6 @@ def doi_ca_da_duyet():
 
 
 def diem_cong_bang(su, thu_hai, doi):
-    """Điểm = lượt tuần trước - số đổi ca đã duyệt. Điểm cao thì được xếp sau."""
     truoc = [k for k in su if k < thu_hai.isoformat()]
     luot_truoc = Counter(su[max(truoc)]) if truoc else Counter()
     ten = set(luot_truoc) | set(doi)
@@ -104,7 +100,6 @@ def diem_cong_bang(su, thu_hai, doi):
 
 
 def lien_ke(ten, d, lich):
-    """Người này đã trực ngày liền trước hoặc liền sau chưa?"""
     for x in (d - 1, d + 1):
         if 0 <= x < 7 and any(p["ten"] == ten for p in lich[x]):
             return True
@@ -116,7 +111,6 @@ def xep(rng, tong, cb, so_lan=20000):
         dem = {p["ten"]: 0 for p, _ in DS}
         lich = {d: [] for d in range(7)}
         ok = True
-        # Xếp thứ 7 trước để đảm bảo anh Triều có mặt
         for d in [5, 6, 0, 1, 2, 3, 4]:
             chon = lich[d]
             if d == 5:
@@ -134,8 +128,6 @@ def xep(rng, tong, cb, so_lan=20000):
                     ok = False
                     break
                 rng.shuffle(ung)
-                # Ưu tiên người chưa đủ lượt tối thiểu, rồi người ít lượt nhất,
-                # có tính lượt tháng này và điểm công bằng
                 ung.sort(key=lambda pg: (
                     dem[pg[0]["ten"]] >= gioi_han(pg[1])[0],
                     dem[pg[0]["ten"]] + tong.get(pg[0]["ten"], 0) + cb.get(pg[0]["ten"], 0)))
@@ -151,7 +143,6 @@ def xep(rng, tong, cb, so_lan=20000):
 
 
 def kiem_tra(lich):
-    """Kiểm tra lại toàn bộ quy tắc trước khi ghi file."""
     dem = {p["ten"]: 0 for p, _ in DS}
     for d in range(7):
         ten = [p["ten"] for p in lich[d]]
@@ -184,7 +175,6 @@ def da_thu_cong(thu_hai):
 
 def main():
     hom_nay = datetime.datetime.now(TZ).date()
-    # Chạy vào Chủ nhật, lấy thứ 2 của tuần kế tiếp
     thu_hai = hom_nay - datetime.timedelta(days=hom_nay.weekday()) + datetime.timedelta(days=7)
     chu_nhat = thu_hai + datetime.timedelta(days=6)
 
@@ -219,15 +209,19 @@ def main():
             "B": [t for t in ten if t not in TEN_A],
         })
 
+    cu = doc_json("lich.json", {}) or {}
     du_lieu = {
         "tuan": f"Tuần từ {thu_hai:%d/%m/%Y} đến {chu_nhat:%d/%m/%Y}",
         "thu_hai": thu_hai.isoformat(),
         "thu_cong": False,
         "ngay": ngay,
+        "cap_nhat_luc": datetime.datetime.now(TZ).isoformat(),
+        "cap_nhat_boi": "bot",
     }
-    luu_y = (doc_json("lich.json", {}) or {}).get("luu_y")
-    if luu_y:
-        du_lieu["luu_y"] = luu_y
+    if cu.get("luu_y"):
+        du_lieu["luu_y"] = cu["luu_y"]
+    if cu.get("chu_de"):
+        du_lieu["chu_de"] = cu["chu_de"]
 
     with open("lich.json", "w", encoding="utf-8") as f:
         json.dump(du_lieu, f, ensure_ascii=False, indent=2)
