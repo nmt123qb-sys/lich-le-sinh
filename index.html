@@ -1,95 +1,317 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lịch lễ sinh</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; }
-    #dong-ho { font-size: 18px; color: #333; margin-bottom: 8px; }
-    #hom-nay { font-weight: bold; color: #b00020; }
-    .khung { overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; margin-top: 16px; background: #fff; }
-    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-    th { background: #f0f0f0; }
-    tr.hom-nay td { background: #fff3cd; font-weight: bold; }
-    button { padding: 8px 16px; font-size: 16px; cursor: pointer; margin-right: 8px; margin-top: 8px; }
-    #luuY { margin-top: 24px; padding: 12px; background: #f7f7f7; border-left: 4px solid #1a73e8; white-space: pre-line; }
-    #luuY:empty { display: none; }
-    .ghichu { font-size: 14px; color: #555; margin-top: 8px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch lễ sinh</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --text: #1a1d29; --sub: #6b7280;
+    --accent: #3457d5; --accent-soft: #e8edff; --border: #e5e7eb;
+    --today: #fff4d6; --today-border: #f0b429;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1117; --card: #1a1d29; --text: #f0f1f5; --sub: #9aa0b0;
+      --accent: #7c93ff; --accent-soft: #232a4a; --border: #2a2e3f;
+      --today: #3a3220; --today-border: #d4a017;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1117; --card: #1a1d29; --text: #f0f1f5; --sub: #9aa0b0;
+    --accent: #7c93ff; --accent-soft: #232a4a; --border: #2a2e3f;
+    --today: #3a3220; --today-border: #d4a017;
+  }
+  /* Chủ đề theo dịp lễ, đọc từ lich.json */
+  body[data-season="giang_sinh"] { --accent: #c0392b; --accent-soft: #fdeaea; --today-border: #27ae60; }
+  body[data-season="tet"] { --accent: #c0392b; --accent-soft: #fff0e0; --today-border: #e0a800; }
+  body[data-season="phuc_sinh"] { --accent: #7d5fff; --accent-soft: #efeaff; --today-border: #ffb3d9; }
+
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    margin: 0; padding: 0 16px 40px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    transition: background .2s, color .2s;
+  }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 10; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 0 8px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -.5px; }
+  #season-tag { font-size: 14px; color: var(--accent); font-weight: 600; margin-top: 2px; }
+  #theme-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 999px; width: 40px; height: 40px; font-size: 18px; cursor: pointer;
+  }
+  .meta { color: var(--sub); font-size: 14px; margin: 2px 0 4px; }
+  #hom-nay { color: var(--accent); font-weight: 600; font-size: 15px; margin: 4px 0 4px; }
+  #cap-nhat { color: var(--sub); font-size: 12.5px; margin: 0 0 18px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+
+  #toi-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #toi-box select {
+    flex: 1; min-width: 160px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 15px;
+  }
+  #toi-ket-qua { margin-top: 10px; font-size: 14px; color: var(--sub); line-height: 1.6; }
+  #toi-ket-qua b { color: var(--accent); }
+
+  .ngay-list { display: flex; flex-direction: column; gap: 10px; }
+  .ngay-item {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    transition: box-shadow .3s;
+  }
+  .ngay-item.today { border-color: var(--today-border); background: var(--today); }
+  .ngay-item.minh { box-shadow: 0 0 0 2px var(--accent) inset; }
+  .ngay-item.vua-cap-nhat { box-shadow: 0 0 0 2px #2ecc71 inset; }
+  .ngay-ten { font-weight: 600; min-width: 112px; font-size: 14.5px; }
+  .ngay-nguoi { flex: 1; text-align: right; font-size: 14.5px; color: var(--text); }
+  .tag-today { display: inline-block; font-size: 11px; background: var(--today-border); color: #3a2a00; border-radius: 6px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  button.act {
+    flex: 1; min-width: 130px; padding: 11px 10px; border-radius: 12px; border: none;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 14px; cursor: pointer;
+  }
+  button.act:active { transform: scale(.97); }
+  #luuY { white-space: pre-line; font-size: 14px; }
+  .ghichu { font-size: 12.5px; color: var(--sub); margin-top: 6px; text-align: center; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #1a1d29; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13.5px;
+    opacity: 0; transition: all .3s; pointer-events: none; z-index: 50;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (min-width: 620px) { .ngay-item { padding: 14px 20px; } }
+</style>
 </head>
-<body>
-  <div id="noi-dung">
-    <h1>Lịch lễ sinh</h1>
-    <div id="dong-ho"></div>
-    <p id="hom-nay"></p>
-    <div class="khung">
-      <table>
-        <thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead>
-        <tbody id="bang"></tbody>
-      </table>
+<body id="body-tag">
+<div class="wrap" id="noi-dung">
+  <header>
+    <div>
+      <h1>Lịch lễ sinh</h1>
+      <div id="season-tag"></div>
+      <div class="meta" id="dong-ho"></div>
+      <div id="hom-nay"></div>
+      <div id="cap-nhat"></div>
     </div>
+    <button id="theme-btn" title="Đổi giao diện sáng/tối">🌓</button>
+  </header>
+
+  <div class="card">
+    <div id="toi-box">
+      <select id="toi-chon"><option value="">Tôi là ai? Chọn tên để xem lịch của mình</option></select>
+      <button class="act" style="flex:0 0 auto;min-width:80px" onclick="xemToi()">Xem</button>
+    </div>
+    <div id="toi-ket-qua"></div>
+  </div>
+
+  <div class="ngay-list" id="bang"></div>
+
+  <div class="card" id="luuY-wrap" style="display:none">
     <div id="luuY"></div>
   </div>
 
-  <button onclick="taiCSV()">Tải lịch (CSV)</button>
-  <button onclick="taiWord()">Tải lịch (Word)</button>
-  <button onclick="taiAnh()">Tải lịch (Ảnh PNG)</button>
-  <button onclick="deNghiDoiCa()">Đề nghị đổi ca</button>
+  <div class="btn-row">
+    <button class="act" onclick="taiCSV()">Tải CSV</button>
+    <button class="act" onclick="taiWord()">Tải Word</button>
+    <button class="act" onclick="taiAnh()">Tải ảnh</button>
+    <button class="act" onclick="deNghiDoiCa()">Đề nghị đổi ca</button>
+  </div>
   <p class="ghichu">Đề nghị đổi ca không cần tài khoản. Quản trị viên sẽ xem và xử lý trên trang admin.</p>
+</div>
+<div id="toast"></div>
 
 <script>
 const URL_DOI_CA = "https://script.google.com/macros/s/AKfycbxtLjruqj8vuYRIe5JMYpzO7qfLfV7-lcwNGsNhTd-CNmb6aFZU1Pe86R3YX8Mp7Q7JtQ/exec";
 const THU = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
 const TZ = "Asia/Ho_Chi_Minh";
+const TEN_MUA = { giang_sinh: "🎄 Giáng Sinh an lành", tet: "🧧 Chúc mừng năm mới", phuc_sinh: "🐣 Mừng Phục Sinh" };
 let duLieu = null;
+let dangHienThi = false;
 
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; });
+}
+
+// ===== Giao diện sáng/tối =====
+function apDungTheme() {
+  const luu = localStorage.getItem("theme");
+  if (luu) document.documentElement.setAttribute("data-theme", luu);
+}
+function toggleTheme() {
+  const hienTai = document.documentElement.getAttribute("data-theme") ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const moi = hienTai === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", moi);
+  localStorage.setItem("theme", moi);
+}
+apDungTheme();
+document.getElementById("theme-btn").addEventListener("click", toggleTheme);
+
+// ===== Đồng hồ và ngày hôm nay =====
+function ngayIsoHomNay() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
 function capNhatThoiGian() {
   const bayGio = new Date();
   const gio = bayGio.toLocaleTimeString("vi-VN", { timeZone: TZ, hour12: false });
-  const ngay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(bayGio);
-  const thuSo = new Date(ngay + "T12:00:00+07:00").getDay();
+  const ngayIso = ngayIsoHomNay();
+  const thuSo = new Date(ngayIso + "T12:00:00+07:00").getDay();
   const ngayHienThi = bayGio.toLocaleDateString("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
-
   document.getElementById("dong-ho").textContent = "Bây giờ: " + gio + " (giờ Việt Nam)";
   document.getElementById("hom-nay").textContent = "Hôm nay: " + THU[thuSo] + ", " + ngayHienThi;
-  danhDauHomNay(ngay);
+  danhDauHomNay(ngayIso);
 }
-
 function danhDauHomNay(ngayISO) {
   if (!duLieu) return;
-  const [y, m, d] = ngayISO.split("-");
-  const chuoi = `(${d}/${m})`;
-  document.querySelectorAll("#bang tr").forEach(tr => {
-    tr.classList.toggle("hom-nay", !!tr.dataset.thu && tr.dataset.thu.includes(chuoi));
+  const dd = ngayISO.slice(8, 10), mm = ngayISO.slice(5, 7);
+  const chuoi = "(" + dd + "/" + mm + ")";
+  document.querySelectorAll(".ngay-item").forEach(function (el) {
+    const laHomNay = el.dataset.thu && el.dataset.thu.indexOf(chuoi) >= 0;
+    el.classList.toggle("today", laHomNay);
+    const tag = el.querySelector(".tag-today");
+    if (tag) tag.remove();
+    if (laHomNay) {
+      const sp = document.createElement("span");
+      sp.className = "tag-today"; sp.textContent = "Hôm nay";
+      el.querySelector(".ngay-ten").appendChild(sp);
+    }
   });
 }
-
 capNhatThoiGian();
 setInterval(capNhatThoiGian, 1000);
 
-fetch('lich.json?' + Date.now())
-  .then(r => r.json())
-  .then(d => {
-    duLieu = d;
-    const bang = document.getElementById('bang');
-    (d.ngay || []).forEach(n => {
-      const tr = document.createElement('tr');
-      tr.dataset.thu = n.thu;
-      const tdNgay = document.createElement('td');
-      const tdNguoi = document.createElement('td');
-      tdNgay.textContent = n.thu;
-      tdNguoi.textContent = [...n.A, ...n.B].join(', ');
-      tr.append(tdNgay, tdNguoi);
-      bang.appendChild(tr);
-    });
-    document.getElementById('luuY').textContent = d.luu_y || '';
-    capNhatThoiGian();
-  })
-  .catch(() => alert('Không đọc được lich.json'));
+// ===== Thông báo nhỏ (toast) =====
+function hienToast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text; t.classList.add("show");
+  setTimeout(function () { t.classList.remove("show"); }, 3000);
+}
 
+// ===== Hiển thị "Cập nhật lần cuối" =====
+function hienCapNhat(d) {
+  const el = document.getElementById("cap-nhat");
+  if (!d.cap_nhat_luc) { el.textContent = ""; return; }
+  const t = new Date(d.cap_nhat_luc);
+  const gio = t.toLocaleString("vi-VN", { timeZone: TZ, hour12: false, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  const nguon = d.cap_nhat_boi === "admin" ? "quản trị viên" : "bot tự xếp";
+  el.textContent = "Cập nhật lần cuối: " + gio + " bởi " + nguon;
+}
+
+// ===== Chủ đề theo dịp lễ =====
+function apDungSeason(d) {
+  const body = document.getElementById("body-tag");
+  const tag = document.getElementById("season-tag");
+  if (d.chu_de && TEN_MUA[d.chu_de]) {
+    body.setAttribute("data-season", d.chu_de);
+    tag.textContent = TEN_MUA[d.chu_de];
+  } else {
+    body.removeAttribute("data-season");
+    tag.textContent = "";
+  }
+}
+
+// ===== Dựng bảng lịch từ dữ liệu =====
+function renderLich(d, laCapNhatMoi) {
+  const tenDangChon = document.getElementById('toi-chon').value;
+  const bang = document.getElementById('bang');
+  bang.innerHTML = "";
+  const tatCaTen = new Set();
+  (d.ngay || []).forEach(function (n) {
+    const div = document.createElement('div');
+    div.className = 'ngay-item' + (laCapNhatMoi ? ' vua-cap-nhat' : '');
+    div.dataset.thu = n.thu;
+    const nguoi = n.A.concat(n.B);
+    nguoi.forEach(function (t) { tatCaTen.add(t); });
+    div.innerHTML = '<div class="ngay-ten">' + esc(n.thu) + '</div><div class="ngay-nguoi">' + esc(nguoi.join(', ')) + '</div>';
+    bang.appendChild(div);
+  });
+  const luuYWrap = document.getElementById('luuY-wrap');
+  if (d.luu_y) { document.getElementById('luuY').textContent = d.luu_y; luuYWrap.style.display = ''; }
+  else { luuYWrap.style.display = 'none'; }
+
+  const sel = document.getElementById('toi-chon');
+  const giuNguyen = tenDangChon || localStorage.getItem('toi_ten');
+  sel.innerHTML = '<option value="">Tôi là ai? Chọn tên để xem lịch của mình</option>';
+  Array.from(tatCaTen).sort().forEach(function (t) {
+    const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o);
+  });
+  if (giuNguyen && tatCaTen.has(giuNguyen)) { sel.value = giuNguyen; xemToi(); }
+
+  hienCapNhat(d);
+  apDungSeason(d);
+  capNhatThoiGian();
+
+  if (laCapNhatMoi) {
+    setTimeout(function () {
+      document.querySelectorAll('.vua-cap-nhat').forEach(function (el) { el.classList.remove('vua-cap-nhat'); });
+    }, 2500);
+  }
+}
+
+// ===== Tải lịch, có kiểm tra bản mới (polling nhẹ) =====
+function taiLich() {
+  return fetch('lich.json?' + Date.now())
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      const moi = !duLieu;
+      const doiKhac = duLieu && duLieu.cap_nhat_luc !== d.cap_nhat_luc;
+      duLieu = d;
+      renderLich(d, doiKhac);
+      if (doiKhac && dangHienThi) hienToast("Lịch vừa được cập nhật");
+      dangHienThi = true;
+    })
+    .catch(function () { if (!duLieu) document.getElementById('bang').textContent = 'Không đọc được lịch.'; });
+}
+taiLich();
+setInterval(taiLich, 20000); // kiểm tra bản mới mỗi 20 giây
+
+// ===== Lịch của tôi =====
+function xemToi() {
+  const ten = document.getElementById('toi-chon').value;
+  document.querySelectorAll('.ngay-item').forEach(function (el) { el.classList.remove('minh'); });
+  const kq = document.getElementById('toi-ket-qua');
+  if (!ten || !duLieu) { kq.textContent = ''; return; }
+  localStorage.setItem('toi_ten', ten);
+
+  const ngayHomNayIso = ngayIsoHomNay();
+  const ngayTruc = [];
+  const items = document.querySelectorAll('.ngay-item');
+  duLieu.ngay.forEach(function (n, i) {
+    if (n.A.concat(n.B).indexOf(ten) >= 0) {
+      ngayTruc.push(n.thu);
+      if (items[i]) items[i].classList.add('minh');
+    }
+  });
+
+  if (!ngayTruc.length) { kq.innerHTML = 'Tuần này bạn <b>không có lịch trực</b>.'; return; }
+
+  let ketQua = 'Bạn trực: <b>' + ngayTruc.map(esc).join(', ') + '</b>.';
+  const thangNay = parseInt(ngayHomNayIso.slice(5, 7), 10);
+  const ngayNayNum = parseInt(ngayHomNayIso.slice(8, 10), 10);
+  let ganNhat = null, soNgayConLai = null;
+  duLieu.ngay.forEach(function (n) {
+    const m = n.thu.match(/\((\d{2})\/(\d{2})\)/);
+    if (!m) return;
+    if (n.A.concat(n.B).indexOf(ten) < 0) return;
+    const ngayDo = new Date(2026, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+    const hom = new Date(2026, thangNay - 1, ngayNayNum);
+    const lech = Math.round((ngayDo - hom) / 86400000);
+    if (lech >= 0 && (soNgayConLai === null || lech < soNgayConLai)) { soNgayConLai = lech; ganNhat = n.thu; }
+  });
+  if (soNgayConLai === 0) ketQua += ' <b>Hôm nay đến lượt bạn.</b>';
+  else if (soNgayConLai !== null) ketQua += ' Còn <b>' + soNgayConLai + ' ngày</b> nữa đến lượt bạn (' + esc(ganNhat) + ').';
+  kq.innerHTML = ketQua;
+}
+
+// ===== Đề nghị đổi ca =====
 async function deNghiDoiCa() {
   const nguoi = prompt("Họ và tên của bạn (đúng như trong lịch):");
   if (!nguoi) return;
@@ -100,24 +322,18 @@ async function deNghiDoiCa() {
   const lyDo = prompt("Lý do (không bắt buộc):") || "";
   try {
     await fetch(URL_DOI_CA, {
-      method: "POST",
-      mode: "no-cors",
+      method: "POST", mode: "no-cors",
       headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ action: "gui", nguoi, ngay, voi, ly_do: lyDo })
+      body: JSON.stringify({ action: "gui", nguoi: nguoi, ngay: ngay, voi: voi, ly_do: lyDo })
     });
     alert("Đã gửi đề nghị đổi ca. Quản trị viên sẽ xem và xử lý.");
-  } catch (e) {
-    alert("Chưa gửi được, bạn thử lại sau.");
-  }
+  } catch (e) { alert("Chưa gửi được, bạn thử lại sau."); }
 }
 
+// ===== Tải CSV / Word / Ảnh =====
 function taiCSV() {
-  const a = document.createElement('a');
-  a.href = 'lich.csv';
-  a.download = 'lich_le_sinh.csv';
-  a.click();
+  const a = document.createElement('a'); a.href = 'lich.csv'; a.download = 'lich_le_sinh.csv'; a.click();
 }
-
 const URL_DOCX = [
   'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
   'https://cdn.jsdelivr.net/npm/docx@8.5.0/dist/index.iife.js',
@@ -128,92 +344,60 @@ const URL_H2C = [
   'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
   'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js',
 ];
-
 function napThuVien(urls, tenBien) {
-  return new Promise((resolve, reject) => {
+  return new Promise(function (resolve, reject) {
     if (window[tenBien]) return resolve(window[tenBien]);
     let i = 0;
-    const thu = () => {
+    const thu = function () {
       if (i >= urls.length) return reject(new Error('Không tải được thư viện ' + tenBien));
       const s = document.createElement('script');
       s.src = urls[i++];
-      s.onload = () => (window[tenBien] ? resolve(window[tenBien]) : thu());
+      s.onload = function () { window[tenBien] ? resolve(window[tenBien]) : thu(); };
       s.onerror = thu;
       document.head.appendChild(s);
     };
     thu();
   });
 }
-
-const CHIEU_RONG_BANG = 9500;
-const CHIEU_RONG_COT = [2300, 7200];
-
+const CHIEU_RONG_BANG = 9500, CHIEU_RONG_COT = [2300, 7200];
 async function taiWord() {
   if (!duLieu) return alert('Chưa có dữ liệu lịch');
   try {
     const docx = await napThuVien(URL_DOCX, 'docx');
-    const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType, TableLayoutType } = docx;
-
-    const oCell = (text, cot, dam) => new TableCell({
-      width: { size: CHIEU_RONG_COT[cot], type: WidthType.DXA },
-      children: [new Paragraph({ children: [new TextRun({ text, bold: dam })] })],
-    });
-
-    const dong = [
-      new TableRow({ children: [oCell('Ngày', 0, true), oCell('Người phụ trách', 1, true)] }),
-      ...duLieu.ngay.map(n => new TableRow({ children: [
-        oCell(n.thu, 0, false),
-        oCell([...n.A, ...n.B].join(', '), 1, false),
-      ]})),
-    ];
-
+    const Document = docx.Document, Packer = docx.Packer, Paragraph = docx.Paragraph,
+      Table = docx.Table, TableRow = docx.TableRow, TableCell = docx.TableCell,
+      TextRun = docx.TextRun, WidthType = docx.WidthType, TableLayoutType = docx.TableLayoutType;
+    const oCell = function (text, cot, dam) {
+      return new TableCell({ width: { size: CHIEU_RONG_COT[cot], type: WidthType.DXA },
+        children: [new Paragraph({ children: [new TextRun({ text: text, bold: dam })] })] });
+    };
+    const dong = [new TableRow({ children: [oCell('Ngày', 0, true), oCell('Người phụ trách', 1, true)] })]
+      .concat(duLieu.ngay.map(function (n) {
+        return new TableRow({ children: [oCell(n.thu, 0, false), oCell(n.A.concat(n.B).join(', '), 1, false)] });
+      }));
     const cuoi = [];
     if (duLieu.luu_y) {
       cuoi.push(new Paragraph({ children: [new TextRun({ text: ' ' })] }));
-      duLieu.luu_y.split('\n').forEach(dong => cuoi.push(new Paragraph({ children: [new TextRun({ text: dong })] })));
+      duLieu.luu_y.split('\n').forEach(function (d) { cuoi.push(new Paragraph({ children: [new TextRun({ text: d })] })); });
     }
-
-    const doc = new Document({
-      sections: [{
-        properties: {
-          page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } },
-        },
-        children: [
-          new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
-          new Table({
-            width: { size: CHIEU_RONG_BANG, type: WidthType.DXA },
-            columnWidths: CHIEU_RONG_COT,
-            layout: TableLayoutType.FIXED,
-            rows: dong,
-          }),
-          ...cuoi,
-        ],
-      }],
-    });
-
+    const doc = new Document({ sections: [{
+      properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+      children: [new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
+        new Table({ width: { size: CHIEU_RONG_BANG, type: WidthType.DXA }, columnWidths: CHIEU_RONG_COT, layout: TableLayoutType.FIXED, rows: dong })
+      ].concat(cuoi)
+    }]});
     const blob = await Packer.toBlob(doc);
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'lich_le_sinh.docx';
-    a.click();
+    const a = document.createElement('a'); a.href = url; a.download = 'lich_le_sinh.docx'; a.click();
     URL.revokeObjectURL(url);
-  } catch (e) {
-    alert('Lỗi tạo Word: ' + e.message);
-  }
+  } catch (e) { alert('Lỗi tạo Word: ' + e.message); }
 }
-
 async function taiAnh() {
   try {
     const html2canvas = await napThuVien(URL_H2C, 'html2canvas');
-    const canvas = await html2canvas(document.getElementById('noi-dung'), { backgroundColor: '#ffffff' });
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
-    a.download = 'lich_le_sinh.png';
-    a.click();
-  } catch (e) {
-    alert('Lỗi tạo ảnh: ' + e.message);
-  }
+    const canvas = await html2canvas(document.getElementById('noi-dung'), { backgroundColor: getComputedStyle(document.body).backgroundColor });
+    const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'lich_le_sinh.png'; a.click();
+  } catch (e) { alert('Lỗi tạo ảnh: ' + e.message); }
 }
 </script>
 </body>
