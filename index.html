@@ -22,7 +22,6 @@
     --accent: #7c93ff; --accent-soft: #232a4a; --border: #2a2e3f;
     --today: #3a3220; --today-border: #d4a017;
   }
-  /* Chủ đề theo dịp lễ, đọc từ lich.json */
   body[data-season="giang_sinh"] { --accent: #c0392b; --accent-soft: #fdeaea; --today-border: #27ae60; }
   body[data-season="tet"] { --accent: #c0392b; --accent-soft: #fff0e0; --today-border: #e0a800; }
   body[data-season="phuc_sinh"] { --accent: #7d5fff; --accent-soft: #efeaff; --today-border: #ffb3d9; }
@@ -71,6 +70,14 @@
   .ngay-ten { font-weight: 600; min-width: 112px; font-size: 14.5px; }
   .ngay-nguoi { flex: 1; text-align: right; font-size: 14.5px; color: var(--text); }
   .tag-today { display: inline-block; font-size: 11px; background: var(--today-border); color: #3a2a00; border-radius: 6px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+
+  /* Khi đang xuất ảnh, phóng to chữ để tải về rõ và dễ đọc hơn */
+  .xuat-anh h1 { font-size: 34px; }
+  .xuat-anh .ngay-ten { font-size: 19px; min-width: 150px; }
+  .xuat-anh .ngay-nguoi { font-size: 19px; }
+  .xuat-anh .ngay-item { padding: 18px 22px; }
+  .xuat-anh .meta, .xuat-anh #hom-nay, .xuat-anh #cap-nhat, .xuat-anh #season-tag { font-size: 16px; }
+  .xuat-anh #luuY { font-size: 17px; }
 
   .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   button.act {
@@ -261,7 +268,6 @@ function taiLich() {
   return fetch('lich.json?' + Date.now())
     .then(function (r) { return r.json(); })
     .then(function (d) {
-      const moi = !duLieu;
       const doiKhac = duLieu && duLieu.cap_nhat_luc !== d.cap_nhat_luc;
       duLieu = d;
       renderLich(d, doiKhac);
@@ -271,7 +277,7 @@ function taiLich() {
     .catch(function () { if (!duLieu) document.getElementById('bang').textContent = 'Không đọc được lịch.'; });
 }
 taiLich();
-setInterval(taiLich, 20000); // kiểm tra bản mới mỗi 20 giây
+setInterval(taiLich, 20000);
 
 // ===== Lịch của tôi =====
 function xemToi() {
@@ -330,10 +336,12 @@ async function deNghiDoiCa() {
   } catch (e) { alert("Chưa gửi được, bạn thử lại sau."); }
 }
 
-// ===== Tải CSV / Word / Ảnh =====
+// ===== Tải CSV =====
 function taiCSV() {
   const a = document.createElement('a'); a.href = 'lich.csv'; a.download = 'lich_le_sinh.csv'; a.click();
 }
+
+// ===== Thư viện ngoài =====
 const URL_DOCX = [
   'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
   'https://cdn.jsdelivr.net/npm/docx@8.5.0/dist/index.iife.js',
@@ -359,6 +367,8 @@ function napThuVien(urls, tenBien) {
     thu();
   });
 }
+
+// ===== Tải Word: chữ cỡ lớn (14pt tiêu đề cột, 13pt nội dung) =====
 const CHIEU_RONG_BANG = 9500, CHIEU_RONG_COT = [2300, 7200];
 async function taiWord() {
   if (!duLieu) return alert('Chưa có dữ liệu lịch');
@@ -367,9 +377,10 @@ async function taiWord() {
     const Document = docx.Document, Packer = docx.Packer, Paragraph = docx.Paragraph,
       Table = docx.Table, TableRow = docx.TableRow, TableCell = docx.TableCell,
       TextRun = docx.TextRun, WidthType = docx.WidthType, TableLayoutType = docx.TableLayoutType;
+    // docx dùng đơn vị nửa-điểm cho size: 28 = 14pt, 26 = 13pt
     const oCell = function (text, cot, dam) {
       return new TableCell({ width: { size: CHIEU_RONG_COT[cot], type: WidthType.DXA },
-        children: [new Paragraph({ children: [new TextRun({ text: text, bold: dam })] })] });
+        children: [new Paragraph({ children: [new TextRun({ text: text, bold: dam, size: dam ? 28 : 26 })] })] });
     };
     const dong = [new TableRow({ children: [oCell('Ngày', 0, true), oCell('Người phụ trách', 1, true)] })]
       .concat(duLieu.ngay.map(function (n) {
@@ -378,11 +389,11 @@ async function taiWord() {
     const cuoi = [];
     if (duLieu.luu_y) {
       cuoi.push(new Paragraph({ children: [new TextRun({ text: ' ' })] }));
-      duLieu.luu_y.split('\n').forEach(function (d) { cuoi.push(new Paragraph({ children: [new TextRun({ text: d })] })); });
+      duLieu.luu_y.split('\n').forEach(function (d) { cuoi.push(new Paragraph({ children: [new TextRun({ text: d, size: 24 })] })); });
     }
     const doc = new Document({ sections: [{
       properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
-      children: [new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 32 })] }),
+      children: [new Paragraph({ children: [new TextRun({ text: 'Lịch lễ sinh', bold: true, size: 40 })] }),
         new Table({ width: { size: CHIEU_RONG_BANG, type: WidthType.DXA }, columnWidths: CHIEU_RONG_COT, layout: TableLayoutType.FIXED, rows: dong })
       ].concat(cuoi)
     }]});
@@ -392,12 +403,24 @@ async function taiWord() {
     URL.revokeObjectURL(url);
   } catch (e) { alert('Lỗi tạo Word: ' + e.message); }
 }
+
+// ===== Tải ảnh: phóng to chữ tạm thời và chụp ở độ phân giải gấp đôi =====
 async function taiAnh() {
+  const noiDung = document.getElementById('noi-dung');
   try {
     const html2canvas = await napThuVien(URL_H2C, 'html2canvas');
-    const canvas = await html2canvas(document.getElementById('noi-dung'), { backgroundColor: getComputedStyle(document.body).backgroundColor });
+    noiDung.classList.add('xuat-anh');
+    await new Promise(function (r) { setTimeout(r, 50); }); // chờ trình duyệt áp style mới
+    const canvas = await html2canvas(noiDung, {
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+      scale: 2
+    });
+    noiDung.classList.remove('xuat-anh');
     const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'lich_le_sinh.png'; a.click();
-  } catch (e) { alert('Lỗi tạo ảnh: ' + e.message); }
+  } catch (e) {
+    noiDung.classList.remove('xuat-anh');
+    alert('Lỗi tạo ảnh: ' + e.message);
+  }
 }
 </script>
 </body>
