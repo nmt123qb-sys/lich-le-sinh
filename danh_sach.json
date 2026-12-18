@@ -1,18 +1,58 @@
 {
   "A": [
-    {"ten": "Nguyễn Minh Triều", "uu_tien": 3, "dac_biet": "A*", "ngay_duoc_giup": ["T3", "T5", "T6", "T7", "CN"], "bat_buoc_T7": true},
-    {"ten": "Mai Trọng Tấn", "uu_tien": 3},
-    {"ten": "Phạm Tiến Sĩ", "uu_tien": 3},
-    {"ten": "Cao Ngọc Duy", "uu_tien": 3}
+    {
+      "ten": "Nguyễn Minh Triều",
+      "uu_tien": 3,
+      "dac_biet": "A*",
+      "ngay_duoc_giup": [
+        "T3",
+        "T5",
+        "T6",
+        "T7",
+        "CN"
+      ],
+      "bat_buoc_T7": true
+    },
+    {
+      "ten": "Mai Trọng Tấn",
+      "uu_tien": 3
+    },
+    {
+      "ten": "Phạm Tiến Sĩ",
+      "uu_tien": 3
+    },
+    {
+      "ten": "Cao Ngọc Duy",
+      "uu_tien": 3
+    }
   ],
   "B": [
-    {"ten": "Nguyễn Việt Anh"},
-    {"ten": "Trương Thành Đạt"},
-    {"ten": "Cao Lưu Tuấn Anh", "ngay_duoc_giup": ["T6", "T7", "CN"]},
-    {"ten": "Đinh Gia Huy"}
+    {
+      "ten": "Nguyễn Việt Anh"
+    },
+    {
+      "ten": "Trương Thành Đạt"
+    },
+    {
+      "ten": "Cao Lưu Tuấn Anh",
+      "ngay_duoc_giup": [
+        "T6",
+        "T7",
+        "CN"
+      ]
+    },
+    {
+      "ten": "Phạm Gia Huy"
+    }
   ],
   "so_luot": {
-    "A": {"min": 2, "max": 4},
-    "B": {"min": 1, "max": 2}
+    "A": {
+      "min": 2,
+      "max": 4
+    },
+    "B": {
+      "min": 1,
+      "max": 2
+    }
   }
 }
