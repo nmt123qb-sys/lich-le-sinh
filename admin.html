@@ -69,9 +69,7 @@
     .ban { display: inline-block; margin-right: 8px; font-size: 13px; }
 
     #trangthai { font-weight: 700; margin-top: 4px; }
-    #dem span, #thongKeThu div { font-size: 13.5px; }
 
-    /* Thanh thẻ ngang */
     .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; -webkit-overflow-scrolling: touch; }
     .tab-btn {
       flex: 0 0 auto; background: var(--card); border: 1px solid var(--border); color: var(--sub);
@@ -85,6 +83,7 @@
     #loi { margin-top: 8px; color: var(--danger); white-space: pre-line; font-size: 13.5px; }
 
     .khoa-wrap { max-width: 420px; margin: 60px auto; }
+    details summary { padding: 6px 0; }
   </style>
 </head>
 <body>
@@ -108,6 +107,8 @@
     <div class="tabs">
       <button class="tab-btn" data-tab="doica" onclick="chonTab('doica')">💬 Đề nghị đổi ca</button>
       <button class="tab-btn" data-tab="phanlich" onclick="chonTab('phanlich')">📅 Phân lịch tuần</button>
+      <button class="tab-btn" data-tab="phantruoc" onclick="chonTab('phantruoc')">⏳ Phân trước</button>
+      <button class="tab-btn" data-tab="lichsu" onclick="chonTab('lichsu')">🗂️ Lịch sử</button>
       <button class="tab-btn" data-tab="luuy" onclick="chonTab('luuy')">📝 Lưu ý &amp; chủ đề</button>
       <button class="tab-btn" data-tab="nguoi" onclick="chonTab('nguoi')">👥 Danh sách người</button>
       <button class="tab-btn" data-tab="thongke" onclick="chonTab('thongke')">📊 Thống kê</button>
@@ -136,7 +137,7 @@
     <!-- 2. Phân lịch tuần -->
     <div class="tab-pane" id="tab-phanlich">
       <div class="card">
-        <h2>Phân lịch tuần</h2>
+        <h2>Phân lịch tuần (tuần hiện tại đang hiển thị)</h2>
         <p>
           Ngày thứ 2 của tuần:
           <input type="date" id="ngayDau" onchange="doiNgayDau(this.value)">
@@ -157,7 +158,40 @@
       </div>
     </div>
 
-    <!-- 3. Lưu ý & chủ đề -->
+    <!-- 3. Phân trước -->
+    <div class="tab-pane" id="tab-phantruoc">
+      <div class="card">
+        <h2>Phân lịch trước cho tuần tương lai</h2>
+        <p class="nho">Lịch ở đây <b>chưa hiện ngay</b> trên trang chính. Nó chỉ tự động áp dụng đúng vào tuần đó, khi bot chạy (sáng Chủ nhật trước tuần này). Nếu lúc đó lịch không còn hợp lệ (người đã đổi tên, tạm nghỉ...), bot sẽ bỏ qua và tự xếp lại bình thường.</p>
+        <p>
+          Ngày thứ 2 của tuần muốn phân trước:
+          <input type="date" id="ptNgayDau" onchange="doiNgayPhanTruoc(this.value)">
+        </p>
+        <p id="ptTuan" class="nho"></p>
+        <table>
+          <thead><tr><th>Ngày</th><th>Lễ sinh A</th><th>Lễ sinh B</th></tr></thead>
+          <tbody id="ptBang"></tbody>
+        </table>
+        <button onclick="ptKiemTraTay()">Kiểm tra quy tắc</button>
+        <button class="chinh" onclick="luuPhanTruoc()">Lưu phân trước cho tuần này</button>
+        <button class="nguy" onclick="xoaPhanTruoc()">Xóa phân trước tuần này</button>
+        <button onclick="taiLichHen()">Tải lại</button>
+        <p class="nho" style="margin-top:14px"><b>Các tuần đã phân trước:</b></p>
+        <div id="dsLichHen">Đang tải...</div>
+      </div>
+    </div>
+
+    <!-- 4. Lịch sử -->
+    <div class="tab-pane" id="tab-lichsu">
+      <div class="card">
+        <h2>Lịch sử các tuần đã áp dụng</h2>
+        <p class="nho">Bấm vào một tuần để xem chi tiết người trực từng ngày.</p>
+        <div id="dsLichSu">Đang tải...</div>
+        <button onclick="taiLichLuuTru()">Tải lại lịch sử</button>
+      </div>
+    </div>
+
+    <!-- 5. Lưu ý & chủ đề -->
     <div class="tab-pane" id="tab-luuy">
       <div class="card">
         <h2>Lưu ý cuối trang</h2>
@@ -176,7 +210,7 @@
       </div>
     </div>
 
-    <!-- 4. Danh sách người -->
+    <!-- 6. Danh sách người -->
     <div class="tab-pane" id="tab-nguoi">
       <div class="card">
         <h2>Quản lý danh sách người</h2>
@@ -195,7 +229,7 @@
       </div>
     </div>
 
-    <!-- 5. Thống kê -->
+    <!-- 7. Thống kê -->
     <div class="tab-pane" id="tab-thongke">
       <div class="card">
         <h2>Thống kê đổi ca theo thứ trong tuần</h2>
@@ -224,6 +258,7 @@ let du = null, shaJson = null, shaCsv = null, shaDS = null;
 let DS = null, dsSua = null, daSua = false, TOKEN = "";
 let DS_DON = [];
 let GOI = { d: -1, g: "", cu: "", list: [] };
+let shaHen = null, hen = {}, ptNgay = null;
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -254,6 +289,8 @@ function chonTab(ten) {
   document.querySelectorAll('.tab-btn').forEach(function (el) { el.classList.remove('dang-chon'); });
   $('tab-' + ten).classList.add('hien');
   document.querySelector('.tab-btn[data-tab="' + ten + '"]').classList.add('dang-chon');
+  if (ten === 'phantruoc') taiLichHen();
+  if (ten === 'lichsu') taiLichLuuTru();
   localStorage.setItem('admin_tab', ten);
 }
 
@@ -335,7 +372,7 @@ function thongKeThu(rows) {
 
 async function taiDoiCa() {
   try {
-    const rows = await (await fetch(URL_DOI_CA + "?" + Date.now())).json();
+    const rows = await (await fetch(URL_DOI_CA + "?loai=doica&" + Date.now())).json();
     if (!rows.length) {
       DS_DON = [];
       $("dsDoiCa").textContent = "Chưa có đề nghị nào.";
@@ -486,7 +523,7 @@ function goiYChon() {
   hienGoiY(d, cu, "");
 }
 
-// ===== Đọc dữ liệu từ GitHub =====
+// ===== Ngày tháng dùng chung =====
 function pad(n) { return String(n).padStart(2, "0"); }
 function fmtNgay(d) { return pad(d.getDate()) + "/" + pad(d.getMonth() + 1); }
 function fmtNgayDu(d) { return fmtNgay(d) + "/" + d.getFullYear(); }
@@ -500,6 +537,8 @@ function thuHaiCua(dt) {
   const lui = (dt.getDay() + 6) % 7;
   return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - lui);
 }
+
+// ===== Phân lịch tuần hiện tại =====
 function apDungNgayDau(thuHai) {
   du.thu_hai = isoNgay(thuHai);
   const cn = new Date(thuHai.getFullYear(), thuHai.getMonth(), thuHai.getDate() + 6);
@@ -548,12 +587,13 @@ async function tai() {
     msg("Đã tải dữ liệu.");
     loi("");
     taiDoiCa();
+    if ($("ptNgayDau").value && ptNgay) renderPhanTruoc();
   } catch (e) {
     msg("Lỗi tải: " + e.message);
   }
 }
 
-// ===== Phân lịch =====
+// ===== Hiển thị bảng phân lịch tuần =====
 function dsNguoi(nhom) {
   if (!DS) return [];
   return (nhom === "A" ? DS.A : DS.B).filter(function (p) { return !p.tam_nghi; }).map(function (p) { return p.ten; });
@@ -616,6 +656,140 @@ function bo(nhom, i, ten) {
   const k = ds.indexOf(ten);
   if (k >= 0) ds.splice(k, 1);
   hienThi();
+}
+
+// ===== Phân trước (lich_hen.json) =====
+async function taiLichHen() {
+  try {
+    const j = await (await fetch(API + "lich_hen.json", { headers: hd() })).json();
+    if (j.message) { hen = {}; shaHen = null; }
+    else { shaHen = j.sha; hen = JSON.parse(giaiMa(j.content)); }
+  } catch (e) { hen = {}; shaHen = null; }
+  renderDsLichHen();
+  if (!$("ptNgayDau").value) {
+    const macDinh = new Date(thuHaiCua(homNayVN()).getTime() + 14 * 86400000);
+    $("ptNgayDau").value = isoNgay(macDinh);
+  }
+  doiNgayPhanTruoc($("ptNgayDau").value);
+}
+
+function renderDsLichHen() {
+  const keys = Object.keys(hen).sort();
+  if (!keys.length) { $("dsLichHen").textContent = "Chưa có tuần nào được phân trước."; return; }
+  $("dsLichHen").innerHTML = keys.map(function (k) {
+    const soNguoi = hen[k].ngay.reduce(function (s, n) { return s + n.A.length + n.B.length; }, 0);
+    return '<div style="margin-bottom:6px">' + esc(k) + " (" + soNguoi + " lượt đã điền) " +
+      '<button onclick="doiNgayPhanTruoc(\'' + k + '\')">Xem / sửa</button></div>';
+  }).join("");
+}
+
+function doiNgayPhanTruoc(v) {
+  if (!v) return;
+  const dau = thuHaiCua(new Date(v + "T00:00:00"));
+  const isoDau = isoNgay(dau);
+  $("ptNgayDau").value = isoDau;
+  const cn = new Date(dau.getFullYear(), dau.getMonth(), dau.getDate() + 6);
+  $("ptTuan").textContent = "Tuần từ " + fmtNgayDu(dau) + " đến " + fmtNgayDu(cn);
+
+  const co = hen[isoDau];
+  ptNgay = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(dau.getFullYear(), dau.getMonth(), dau.getDate() + i);
+    ptNgay.push({
+      thu: THU_TEN[i] + " (" + fmtNgay(d) + ")",
+      A: (co && co.ngay[i] && co.ngay[i].A) ? co.ngay[i].A.slice() : [],
+      B: (co && co.ngay[i] && co.ngay[i].B) ? co.ngay[i].B.slice() : []
+    });
+  }
+  renderPhanTruoc();
+}
+
+function ptOChon(nhom, i, dsArr) {
+  const id = "pt" + nhom + i;
+  const options = dsNguoi(nhom).map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + "</option>"; }).join("");
+  const chips = dsArr.map(function (t) {
+    return '<span class="chip">' + esc(t) + ' <button onclick="ptBo(\'' + nhom + "'," + i + ",'" + esc(t) + '\')">x</button></span>';
+  }).join("");
+  return '<div id="chips-' + id + '">' + chips + "</div>" +
+    '<select id="sel-' + id + '" onchange="ptThem(\'' + nhom + "'," + i + ')">' +
+    '<option value="">-- chọn thêm --</option>' + options + "</select>";
+}
+function renderPhanTruoc() {
+  if (!ptNgay) { $("ptBang").innerHTML = ""; return; }
+  $("ptBang").innerHTML = ptNgay.map(function (n, i) {
+    return "<tr><td>" + esc(n.thu) + "</td><td>" + ptOChon("A", i, n.A) + "</td><td>" + ptOChon("B", i, n.B) + "</td></tr>";
+  }).join("");
+}
+function ptThem(nhom, i) {
+  const ten = $("sel-pt" + nhom + i).value;
+  if (!ten) return;
+  const arr = nhom === "A" ? ptNgay[i].A : ptNgay[i].B;
+  if (arr.indexOf(ten) < 0) arr.push(ten);
+  renderPhanTruoc();
+}
+function ptBo(nhom, i, ten) {
+  const arr = nhom === "A" ? ptNgay[i].A : ptNgay[i].B;
+  const k = arr.indexOf(ten);
+  if (k >= 0) arr.splice(k, 1);
+  renderPhanTruoc();
+}
+function ptKiemTraTay() {
+  if (!ptNgay) return;
+  const ds = kiemTra({ ngay: ptNgay });
+  loi(ds.length ? "Lỗi (bot sẽ bỏ lịch này và tự xếp lại nếu không sửa):\n- " + ds.join("\n- ") : "");
+  msg(ds.length ? "Lịch phân trước chưa đúng quy tắc." : "Lịch phân trước hợp lệ.");
+}
+async function luuPhanTruoc() {
+  try {
+    if (!TOKEN) throw new Error("chưa mở khóa");
+    if (!ptNgay) { msg("Chọn ngày thứ 2 của tuần muốn phân trước."); return; }
+    const isoDau = $("ptNgayDau").value;
+    hen[isoDau] = { ngay: ptNgay.map(function (n) { return { A: n.A, B: n.B }; }) };
+    shaHen = await ghi("lich_hen.json", JSON.stringify(hen, null, 2), shaHen, "Admin: phan truoc tuan " + isoDau);
+    msg("Đã lưu phân trước cho tuần " + isoDau + ". Lịch sẽ tự áp dụng đúng vào tuần đó, không hiện ngay bây giờ.");
+    renderDsLichHen();
+  } catch (e) {
+    msg("Lỗi lưu phân trước: " + e.message);
+  }
+}
+async function xoaPhanTruoc() {
+  try {
+    if (!TOKEN) throw new Error("chưa mở khóa");
+    const isoDau = $("ptNgayDau").value;
+    if (!isoDau || !hen[isoDau]) { msg("Tuần này chưa có phân trước."); return; }
+    if (!confirm("Xóa phân trước cho tuần " + isoDau + "?")) return;
+    delete hen[isoDau];
+    shaHen = await ghi("lich_hen.json", JSON.stringify(hen, null, 2), shaHen, "Admin: xoa phan truoc tuan " + isoDau);
+    doiNgayPhanTruoc(isoDau);
+    renderDsLichHen();
+    msg("Đã xóa phân trước cho tuần này.");
+  } catch (e) {
+    msg("Lỗi xóa: " + e.message);
+  }
+}
+
+// ===== Lịch sử (lich_luu_tru.json) =====
+async function taiLichLuuTru() {
+  try {
+    const j = await (await fetch(API + "lich_luu_tru.json", { headers: hd() })).json();
+    if (j.message) { $("dsLichSu").textContent = "Chưa có lịch sử nào."; return; }
+    const luu = JSON.parse(giaiMa(j.content));
+    const keys = Object.keys(luu).sort().reverse();
+    if (!keys.length) { $("dsLichSu").textContent = "Chưa có lịch sử nào."; return; }
+    $("dsLichSu").innerHTML = keys.map(function (k) {
+      const x = luu[k];
+      const nguon = x.cap_nhat_boi === "admin" ? "quản trị viên" : "bot";
+      const luc = x.cap_nhat_luc ? new Date(x.cap_nhat_luc).toLocaleString("vi-VN", { timeZone: TZ }) : "";
+      const rows = x.ngay.map(function (n) {
+        return "<tr><td>" + esc(n.thu) + "</td><td>" + esc(n.A.concat(n.B).join(", ")) + "</td></tr>";
+      }).join("");
+      return '<details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600">' +
+        esc(x.tuan) + " — cập nhật bởi " + nguon + (luc ? (" lúc " + esc(luc)) : "") + '</summary>' +
+        '<table><thead><tr><th>Ngày</th><th>Người phụ trách</th></tr></thead><tbody>' + rows + '</tbody></table></details>';
+    }).join("");
+  } catch (e) {
+    $("dsLichSu").textContent = "Không tải được lịch sử: " + e.message;
+  }
 }
 
 // ===== Quản lý danh sách người =====
@@ -713,7 +887,7 @@ async function luuNguoi() {
   }
 }
 
-// ===== Kiểm tra quy tắc, lưu lịch =====
+// ===== Kiểm tra quy tắc, lưu lịch (dùng chung cho tuần hiện tại và phân trước) =====
 function kiemTra(lich) {
   const ds = [];
   if (!DS) return ["Không đọc được danh sách người"];
