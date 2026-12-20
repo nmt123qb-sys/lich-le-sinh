@@ -11,6 +11,8 @@ TEN_THU = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Ch
 MA = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 SO_NGUOI = [2, 2, 2, 2, 2, 4, 4]
 LICH_SU = "lich_su.json"
+LICH_HEN = "lich_hen.json"
+LICH_LUU_TRU = "lich_luu_tru.json"
 URL_DOI_CA = "https://script.google.com/macros/s/AKfycbxtLjruqj8vuYRIe5JMYpzO7qfLfV7-lcwNGsNhTd-CNmb6aFZU1Pe86R3YX8Mp7Q7JtQ/exec"
 
 with open("danh_sach.json", encoding="utf-8") as f:
@@ -22,6 +24,8 @@ LUOT = ds["so_luot"]
 TEN_A = {p["ten"] for p in NHOM_A}
 DS = ([(p, "A") for p in NHOM_A if not p.get("tam_nghi")]
       + [(p, "B") for p in NHOM_B if not p.get("tam_nghi")])
+TAT_CA_NGUOI = {p["ten"]: "A" for p in NHOM_A}
+TAT_CA_NGUOI.update({p["ten"]: "B" for p in NHOM_B})
 
 
 def duoc_giup(p, d):
@@ -44,6 +48,11 @@ def doc_json(path, mac):
         return json.load(f)
 
 
+def ghi_json(path, du_lieu):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(du_lieu, f, ensure_ascii=False, indent=2)
+
+
 def cap_nhat_lich_su():
     su = doc_json(LICH_SU, {})
     lich = doc_json("lich.json", None)
@@ -53,8 +62,7 @@ def cap_nhat_lich_su():
             for t in n["A"] + n["B"]:
                 dem[t] = dem.get(t, 0) + 1
         su[lich["thu_hai"]] = dem
-    with open(LICH_SU, "w", encoding="utf-8") as f:
-        json.dump(su, f, ensure_ascii=False, indent=2)
+    ghi_json(LICH_SU, su)
     return su
 
 
@@ -70,7 +78,7 @@ def luot_trong_thang(su, thu_hai):
 
 def doi_ca_da_duyet():
     try:
-        url = URL_DOI_CA + "?" + str(int(datetime.datetime.now().timestamp()))
+        url = URL_DOI_CA + "?loai=doica&" + str(int(datetime.datetime.now().timestamp()))
         with urllib.request.urlopen(url, timeout=30) as r:
             rows = json.loads(r.read().decode("utf-8"))
     except Exception as e:
@@ -166,6 +174,63 @@ def kiem_tra(lich):
     return True
 
 
+def kiem_tra_lich_ngay(ngay_list):
+    """Kiểm tra một lịch dạng [{thu,A,B}, ...] (từ lich_hen.json) có hợp lệ không."""
+    if not ngay_list or len(ngay_list) != 7:
+        return False
+    dem = {}
+    for i, n in enumerate(ngay_list):
+        ten = list(n.get("A", [])) + list(n.get("B", []))
+        if len(ten) != SO_NGUOI[i] or len(set(ten)) != len(ten):
+            return False
+        for t in ten:
+            if t not in TAT_CA_NGUOI:
+                return False
+            nhom_list = NHOM_A if TAT_CA_NGUOI[t] == "A" else NHOM_B
+            p = next((x for x in nhom_list if x["ten"] == t), None)
+            if p is None or not duoc_giup(p, i):
+                return False
+            dem[t] = dem.get(t, 0) + 1
+    for i in range(6):
+        hom = set(ngay_list[i].get("A", []) + ngay_list[i].get("B", []))
+        mai = set(ngay_list[i + 1].get("A", []) + ngay_list[i + 1].get("B", []))
+        if hom & mai:
+            return False
+    thu7 = ngay_list[5].get("A", []) + ngay_list[5].get("B", [])
+    for p in NHOM_A:
+        if p.get("bat_buoc_T7") and p["ten"] not in thu7:
+            return False
+    for t, c in dem.items():
+        g = TAT_CA_NGUOI.get(t)
+        if g:
+            mn, mx = gioi_han(g)
+            if not (mn <= c <= mx):
+                return False
+    return True
+
+
+def lay_lich_hen(thu_hai_iso):
+    """Lấy lịch admin đã phân trước cho đúng tuần này, nếu có, rồi xóa khỏi file."""
+    hen = doc_json(LICH_HEN, {})
+    if thu_hai_iso not in hen:
+        return None
+    muc = hen.pop(thu_hai_iso)
+    ghi_json(LICH_HEN, hen)
+    return muc
+
+
+def luu_tru_tuan(du_lieu):
+    """Lưu một bản sao của tuần vừa chốt vào kho lịch sử."""
+    luu = doc_json(LICH_LUU_TRU, {})
+    luu[du_lieu["thu_hai"]] = {
+        "tuan": du_lieu["tuan"],
+        "ngay": du_lieu["ngay"],
+        "cap_nhat_boi": du_lieu.get("cap_nhat_boi", "bot"),
+        "cap_nhat_luc": du_lieu.get("cap_nhat_luc"),
+    }
+    ghi_json(LICH_LUU_TRU, luu)
+
+
 def da_thu_cong(thu_hai):
     lich = doc_json("lich.json", None)
     if not lich:
@@ -177,6 +242,7 @@ def main():
     hom_nay = datetime.datetime.now(TZ).date()
     thu_hai = hom_nay - datetime.timedelta(days=hom_nay.weekday()) + datetime.timedelta(days=7)
     chu_nhat = thu_hai + datetime.timedelta(days=6)
+    thu_hai_iso = thu_hai.isoformat()
 
     su = cap_nhat_lich_su()
 
@@ -184,52 +250,73 @@ def main():
         print("Tuan nay da duoc admin phan thu cong, bo qua")
         return
 
-    tong = luot_trong_thang(su, thu_hai)
-    doi = doi_ca_da_duyet()
-    cb = diem_cong_bang(su, thu_hai, doi)
-    print("Diem cong bang:", cb)
-
-    lich = None
-    for lan in range(10):
-        rng = random.Random(thu_hai.toordinal() + lan)
-        candidate = xep(rng, tong, cb)
-        if candidate is not None and kiem_tra(candidate):
-            lich = candidate
-            break
-    if lich is None:
-        raise SystemExit("Khong tim duoc lich thoa dieu kien, giu nguyen lich cu")
-
-    ngay = []
-    for d in range(7):
-        ngay_d = thu_hai + datetime.timedelta(days=d)
-        ten = [p["ten"] for p in lich[d]]
-        ngay.append({
-            "thu": f"{TEN_THU[d]} ({ngay_d:%d/%m})",
-            "A": [t for t in ten if t in TEN_A],
-            "B": [t for t in ten if t not in TEN_A],
-        })
-
     cu = doc_json("lich.json", {}) or {}
+
+    # Ưu tiên dùng lịch admin đã phân trước cho đúng tuần này
+    muc_hen = lay_lich_hen(thu_hai_iso)
+    ngay = None
+    boi = "bot"
+    if muc_hen and kiem_tra_lich_ngay(muc_hen.get("ngay", [])):
+        print("Dung lich da duoc admin phan truoc cho tuan nay")
+        ngay = []
+        for d in range(7):
+            ngay_d = thu_hai + datetime.timedelta(days=d)
+            n = muc_hen["ngay"][d]
+            ngay.append({
+                "thu": f"{TEN_THU[d]} ({ngay_d:%d/%m})",
+                "A": list(n.get("A", [])),
+                "B": list(n.get("B", [])),
+            })
+        boi = "admin"
+    elif muc_hen:
+        print("Lich phan truoc khong con hop le, bo di va xep lai bang bot")
+
+    if ngay is None:
+        tong = luot_trong_thang(su, thu_hai)
+        doi = doi_ca_da_duyet()
+        cb = diem_cong_bang(su, thu_hai, doi)
+        print("Diem cong bang:", cb)
+
+        lich = None
+        for lan in range(10):
+            rng = random.Random(thu_hai.toordinal() + lan)
+            candidate = xep(rng, tong, cb)
+            if candidate is not None and kiem_tra(candidate):
+                lich = candidate
+                break
+        if lich is None:
+            raise SystemExit("Khong tim duoc lich thoa dieu kien, giu nguyen lich cu")
+
+        ngay = []
+        for d in range(7):
+            ngay_d = thu_hai + datetime.timedelta(days=d)
+            ten = [p["ten"] for p in lich[d]]
+            ngay.append({
+                "thu": f"{TEN_THU[d]} ({ngay_d:%d/%m})",
+                "A": [t for t in ten if t in TEN_A],
+                "B": [t for t in ten if t not in TEN_A],
+            })
+
     du_lieu = {
         "tuan": f"Tuần từ {thu_hai:%d/%m/%Y} đến {chu_nhat:%d/%m/%Y}",
-        "thu_hai": thu_hai.isoformat(),
-        "thu_cong": False,
-        "ngay": ngay,
+        "thu_hai": thu_hai_iso,
+        "thu_cong": boi == "admin",
         "cap_nhat_luc": datetime.datetime.now(TZ).isoformat(),
-        "cap_nhat_boi": "bot",
+        "cap_nhat_boi": boi,
+        "ngay": ngay,
     }
     if cu.get("luu_y"):
         du_lieu["luu_y"] = cu["luu_y"]
     if cu.get("chu_de"):
         du_lieu["chu_de"] = cu["chu_de"]
 
-    with open("lich.json", "w", encoding="utf-8") as f:
-        json.dump(du_lieu, f, ensure_ascii=False, indent=2)
+    ghi_json("lich.json", du_lieu)
+    luu_tru_tuan(du_lieu)
 
     with open("lich.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(["Thứ", "Người phụ trách"])
-        for n in ngay:
+        for n in du_lieu["ngay"]:
             w.writerow([n["thu"], ", ".join(n["A"] + n["B"])])
 
     print(du_lieu["tuan"])
