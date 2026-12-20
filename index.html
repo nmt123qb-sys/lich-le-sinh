@@ -71,7 +71,6 @@
   .ngay-nguoi { flex: 1; text-align: right; font-size: 14.5px; color: var(--text); }
   .tag-today { display: inline-block; font-size: 11px; background: var(--today-border); color: #3a2a00; border-radius: 6px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
 
-  /* Khi đang xuất ảnh, phóng to chữ để tải về rõ và dễ đọc hơn */
   .xuat-anh h1 { font-size: 34px; }
   .xuat-anh .ngay-ten { font-size: 19px; min-width: 150px; }
   .xuat-anh .ngay-nguoi { font-size: 19px; }
@@ -368,7 +367,7 @@ function napThuVien(urls, tenBien) {
   });
 }
 
-// ===== Tải Word: chữ cỡ lớn (14pt tiêu đề cột, 13pt nội dung) =====
+// ===== Tải Word =====
 const CHIEU_RONG_BANG = 9500, CHIEU_RONG_COT = [2300, 7200];
 async function taiWord() {
   if (!duLieu) return alert('Chưa có dữ liệu lịch');
@@ -377,7 +376,6 @@ async function taiWord() {
     const Document = docx.Document, Packer = docx.Packer, Paragraph = docx.Paragraph,
       Table = docx.Table, TableRow = docx.TableRow, TableCell = docx.TableCell,
       TextRun = docx.TextRun, WidthType = docx.WidthType, TableLayoutType = docx.TableLayoutType;
-    // docx dùng đơn vị nửa-điểm cho size: 28 = 14pt, 26 = 13pt
     const oCell = function (text, cot, dam) {
       return new TableCell({ width: { size: CHIEU_RONG_COT[cot], type: WidthType.DXA },
         children: [new Paragraph({ children: [new TextRun({ text: text, bold: dam, size: dam ? 28 : 26 })] })] });
@@ -404,13 +402,13 @@ async function taiWord() {
   } catch (e) { alert('Lỗi tạo Word: ' + e.message); }
 }
 
-// ===== Tải ảnh: phóng to chữ tạm thời và chụp ở độ phân giải gấp đôi =====
+// ===== Tải ảnh =====
 async function taiAnh() {
   const noiDung = document.getElementById('noi-dung');
   try {
     const html2canvas = await napThuVien(URL_H2C, 'html2canvas');
     noiDung.classList.add('xuat-anh');
-    await new Promise(function (r) { setTimeout(r, 50); }); // chờ trình duyệt áp style mới
+    await new Promise(function (r) { setTimeout(r, 50); });
     const canvas = await html2canvas(noiDung, {
       backgroundColor: getComputedStyle(document.body).backgroundColor,
       scale: 2
