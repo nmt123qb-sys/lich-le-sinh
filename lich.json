@@ -1,46 +1,28 @@
 {
-  "tuan": "Tuần từ 14/12/2026 đến 20/12/2026",
-  "thu_hai": "2026-12-14",
+  "tuan": "Tuần từ 21/12/2026 đến 27/12/2026",
+  "thu_hai": "2026-12-21",
   "thu_cong": true,
   "ngay": [
     {
-      "thu": "Thứ 2 (14/12)",
-      "A": [
-        "Mai Trọng Tấn"
-      ],
-      "B": [
-        "Trương Thành Đạt"
-      ]
-    },
-    {
-      "thu": "Thứ 3 (15/12)",
-      "A": [
-        "Nguyễn Minh Triều"
-      ],
-      "B": [
-        "Nguyễn Việt Anh"
-      ]
-    },
-    {
-      "thu": "Thứ 4 (16/12)",
-      "A": [
-        "Phạm Tiến Sĩ"
-      ],
-      "B": [
-        "Lưu Tuấn Anh"
-      ]
-    },
-    {
-      "thu": "Thứ 5 (17/12)",
+      "thu": "Thứ 2 (21/12)",
       "A": [
         "Cao Ngọc Duy"
       ],
       "B": [
-        "Đinh Gia Huy"
+        "Nguyễn Việt Anh"
       ]
     },
     {
-      "thu": "Thứ 6 (18/12)",
+      "thu": "Thứ 3 (22/12)",
+      "A": [
+        "Phạm Tiến Sĩ"
+      ],
+      "B": [
+        "Phạm Gia Huy"
+      ]
+    },
+    {
+      "thu": "Thứ 4 (23/12)",
       "A": [
         "Mai Trọng Tấn"
       ],
@@ -49,21 +31,45 @@
       ]
     },
     {
-      "thu": "Thứ 7 (19/12)",
+      "thu": "Thứ 5 (24/12)",
       "A": [
+        "Phạm Tiến Sĩ",
         "Nguyễn Minh Triều",
+        "Cao Ngọc Duy",
         "Mai Trọng Tấn"
       ],
       "B": [
         "Trương Thành Đạt",
-        "Đinh Gia Huy"
+        "Phạm Gia Huy"
       ]
     },
     {
-      "thu": "Chủ nhật (20/12)",
+      "thu": "Thứ 6 (25/12)",
       "A": [
-        "Cao Ngọc Duy",
-        "Phạm Tiến Sĩ"
+        "Cao Ngọc Duy"
+      ],
+      "B": [
+        "Trương Thành Đạt",
+        "Cao Lưu Tuấn Anh",
+        "Phạm Gia Huy"
+      ]
+    },
+    {
+      "thu": "Thứ 7 (26/12)",
+      "A": [
+        "Phạm Tiến Sĩ",
+        "Nguyễn Minh Triều"
+      ],
+      "B": [
+        "Cao Lưu Tuấn Anh",
+        "Trương Thành Đạt"
+      ]
+    },
+    {
+      "thu": "Chủ nhật (27/12)",
+      "A": [
+        "Mai Trọng Tấn",
+        "Cao Ngọc Duy"
       ],
       "B": [
         "Nguyễn Việt Anh",
@@ -71,6 +77,6 @@
       ]
     }
   ],
-  "cap_nhat_luc": "2026-12-17T05:45:32.808Z",
+  "cap_nhat_luc": "2026-12-20T01:01:10.854Z",
   "cap_nhat_boi": "admin"
 }
