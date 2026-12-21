@@ -34,9 +34,11 @@
     padding-top: calc(16px + env(safe-area-inset-top, 0px));
     padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
     transition: background .2s, color .2s;
+    position: relative;
+    overflow-x: hidden;
   }
   body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 10; }
-  .wrap { max-width: 760px; margin: 0 auto; }
+  .wrap { max-width: 760px; margin: 0 auto; position: relative; z-index: 6; }
   header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 0 8px; }
   h1 { font-size: 26px; margin: 0; letter-spacing: -.5px; }
   #season-tag { font-size: 14px; color: var(--accent); font-weight: 600; margin-top: 2px; }
@@ -95,9 +97,44 @@
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   @media (min-width: 620px) { .ngay-item { padding: 14px 20px; } }
+
+  /* ===== Hiệu ứng chủ đề: hạt rơi + trang trí góc ===== */
+  #hieu-ung { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  .hat-roi {
+    position: absolute; top: -10vh; font-size: 22px; line-height: 1; opacity: .9; will-change: transform;
+    animation-name: roi-xuong; animation-timing-function: linear; animation-iteration-count: infinite;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.08));
+  }
+  @keyframes roi-xuong {
+    0%   { transform: translate(0, 0) rotate(0deg); }
+    50%  { transform: translate(var(--lac, 20px), 55vh) rotate(180deg); }
+    100% { transform: translate(0, 115vh) rotate(360deg); }
+  }
+  .goc-trang-tri {
+    position: fixed; font-size: 56px; line-height: 1; pointer-events: none; z-index: 1;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,.15));
+  }
+  .goc-trai-duoi { left: 6px; bottom: 6px; }
+  .goc-phai-duoi { right: 6px; bottom: 6px; }
+  .goc-trai-tren { left: 10px; top: calc(10px + env(safe-area-inset-top, 0px)); font-size: 38px; }
+  .goc-phai-tren { right: 10px; top: calc(10px + env(safe-area-inset-top, 0px)); font-size: 38px; }
+  .du-dua { animation: du-dua 2.4s ease-in-out infinite; transform-origin: top center; }
+  @keyframes du-dua { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+  .nhun-nhay { animation: nhun-nhay 1.8s ease-in-out infinite; }
+  @keyframes nhun-nhay { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hat-roi, .du-dua, .nhun-nhay { animation: none !important; display: none; }
+  }
+  @media (max-width: 480px) {
+    .goc-trang-tri { font-size: 38px; }
+    .goc-trai-tren, .goc-phai-tren { font-size: 28px; }
+  }
 </style>
 </head>
 <body id="body-tag">
+<div id="hieu-ung"></div>
+
 <div class="wrap" id="noi-dung">
   <header>
     <div>
@@ -141,6 +178,7 @@ const TZ = "Asia/Ho_Chi_Minh";
 const TEN_MUA = { giang_sinh: "🎄 Giáng Sinh an lành", tet: "🧧 Chúc mừng năm mới", phuc_sinh: "🐣 Mừng Phục Sinh" };
 let duLieu = null;
 let dangHienThi = false;
+let mauHienTai = null;
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; });
@@ -211,16 +249,79 @@ function hienCapNhat(d) {
   el.textContent = "Cập nhật lần cuối: " + gio + " bởi " + nguon;
 }
 
-// ===== Chủ đề theo dịp lễ =====
+// ===== Chủ đề theo dịp lễ: màu sắc + chữ + hiệu ứng =====
 function apDungSeason(d) {
   const body = document.getElementById("body-tag");
   const tag = document.getElementById("season-tag");
-  if (d.chu_de && TEN_MUA[d.chu_de]) {
-    body.setAttribute("data-season", d.chu_de);
-    tag.textContent = TEN_MUA[d.chu_de];
+  const mua = (d.chu_de && TEN_MUA[d.chu_de]) ? d.chu_de : null;
+  if (mua) {
+    body.setAttribute("data-season", mua);
+    tag.textContent = TEN_MUA[mua];
   } else {
     body.removeAttribute("data-season");
     tag.textContent = "";
+  }
+  if (mua !== mauHienTai) {
+    mauHienTai = mua;
+    batHieuUng(mua);
+  }
+}
+
+// ===== Hiệu ứng rơi + trang trí góc cho từng chủ đề =====
+const CAU_HINH_HIEU_UNG = {
+  giang_sinh: { hat: ["❄️", "❅", "❆"], soLuong: 26, tocDoMin: 7, tocDoMax: 14, size: [16, 26] },
+  tet: { hat: ["🌸", "🌼", "🏵️"], soLuong: 20, tocDoMin: 8, tocDoMax: 15, size: [18, 28] },
+  phuc_sinh: { hat: ["🌷", "🌸", "🥚"], soLuong: 18, tocDoMin: 8, tocDoMax: 15, size: [16, 24] }
+};
+
+function batHieuUng(mua) {
+  const vung = document.getElementById("hieu-ung");
+  vung.innerHTML = "";
+  if (!mua) return;
+
+  const cf = CAU_HINH_HIEU_UNG[mua];
+  if (cf) {
+    for (let i = 0; i < cf.soLuong; i++) {
+      const sp = document.createElement("span");
+      sp.className = "hat-roi";
+      sp.textContent = cf.hat[Math.floor(Math.random() * cf.hat.length)];
+      const trai = Math.random() * 100;
+      const size = cf.size[0] + Math.random() * (cf.size[1] - cf.size[0]);
+      const toc = cf.tocDoMin + Math.random() * (cf.tocDoMax - cf.tocDoMin);
+      const tre = -Math.random() * toc;
+      const lac = (Math.random() * 80 - 40) + "px";
+      sp.style.left = trai + "%";
+      sp.style.fontSize = size + "px";
+      sp.style.animationDuration = toc + "s";
+      sp.style.animationDelay = tre + "s";
+      sp.style.setProperty("--lac", lac);
+      vung.appendChild(sp);
+    }
+  }
+
+  // Trang trí góc màn hình theo từng chủ đề
+  const them = function (emoji, viTri, hieuUng) {
+    const sp = document.createElement("span");
+    sp.className = "goc-trang-tri " + viTri + (hieuUng ? " " + hieuUng : "");
+    sp.textContent = emoji;
+    vung.appendChild(sp);
+  };
+
+  if (mua === "giang_sinh") {
+    them("🎄", "goc-trai-duoi");
+    them("🎅", "goc-phai-duoi");
+    them("🔔", "goc-trai-tren", "du-dua");
+    them("⭐", "goc-phai-tren", "nhun-nhay");
+  } else if (mua === "tet") {
+    them("🧧", "goc-trai-duoi", "du-dua");
+    them("🏮", "goc-phai-duoi", "du-dua");
+    them("🏮", "goc-trai-tren", "du-dua");
+    them("🧧", "goc-phai-tren", "du-dua");
+  } else if (mua === "phuc_sinh") {
+    them("🐣", "goc-trai-duoi", "nhun-nhay");
+    them("🐰", "goc-phai-duoi", "nhun-nhay");
+    them("🥚", "goc-trai-tren");
+    them("🌷", "goc-phai-tren");
   }
 }
 
