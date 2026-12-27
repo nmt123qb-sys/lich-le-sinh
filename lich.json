@@ -6,16 +6,16 @@
     {
       "thu": "Thứ 2 (21/12)",
       "A": [
-        "Cao Ngọc Duy"
+        "Mai Trọng Tấn"
       ],
       "B": [
-        "Nguyễn Việt Anh"
+        "Cao Lưu Tuấn Anh"
       ]
     },
     {
       "thu": "Thứ 3 (22/12)",
       "A": [
-        "Phạm Tiến Sĩ"
+        "Cao Ngọc Duy"
       ],
       "B": [
         "Phạm Gia Huy"
@@ -24,7 +24,7 @@
     {
       "thu": "Thứ 4 (23/12)",
       "A": [
-        "Mai Trọng Tấn"
+        "Nguyễn Minh Triều"
       ],
       "B": [
         "Nguyễn Việt Anh"
@@ -33,51 +33,45 @@
     {
       "thu": "Thứ 5 (24/12)",
       "A": [
-        "Phạm Tiến Sĩ",
-        "Nguyễn Minh Triều",
-        "Cao Ngọc Duy",
-        "Mai Trọng Tấn"
+        "Đinh Đức Tài"
       ],
       "B": [
-        "Trương Thành Đạt",
-        "Phạm Gia Huy"
+        "Trương Thành Đạt"
       ]
     },
     {
       "thu": "Thứ 6 (25/12)",
       "A": [
-        "Cao Ngọc Duy",
         "Phạm Tiến Sĩ"
       ],
       "B": [
-        "Trương Thành Đạt",
         "Cao Lưu Tuấn Anh"
       ]
     },
     {
       "thu": "Thứ 7 (26/12)",
       "A": [
-        "Phạm Tiến Sĩ",
-        "Nguyễn Minh Triều"
+        "Cao Ngọc Duy",
+        "Mai Trọng Tấn"
       ],
       "B": [
-        "Cao Lưu Tuấn Anh",
-        "Trương Thành Đạt"
+        "Trương Thành Đạt",
+        "Nguyễn Việt Anh"
       ]
     },
     {
       "thu": "Chủ nhật (27/12)",
       "A": [
-        "Mai Trọng Tấn",
-        "Phạm Tiến Sĩ"
+        "Đinh Đức Tài",
+        "Phạm Tiến Sĩ",
+        "Mai Trọng Tấn"
       ],
       "B": [
-        "Nguyễn Việt Anh",
-        "Cao Lưu Tuấn Anh"
+        "Phạm Gia Huy"
       ]
     }
   ],
-  "cap_nhat_luc": "2026-12-26T12:15:53.740Z",
+  "cap_nhat_luc": "2026-12-27T15:04:12.867Z",
   "cap_nhat_boi": "admin",
   "luu_y": "lịch đều là dùng cho buổi tối và chiều sáng thứ 5 ai đi thì giúp",
   "chu_de": "giang_sinh"
