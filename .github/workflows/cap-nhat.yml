@@ -1,7 +1,7 @@
 name: Cap nhat lich tuan
 on:
   schedule:
-    - cron: "0 9 * * 0"
+    - cron: "0 2 * * 0"
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,6 +17,8 @@ jobs:
       - run: |
           git config user.name "bot-lich"
           git config user.email "bot@example.com"
-          git add lich.json lich.csv lich_su.json lich_hen.json lich_luu_tru.json
+          for f in lich.json lich.csv lich_su.json lich_hen.json lich_luu_tru.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
           git commit -m "Cap nhat lich tuan" || echo "Khong co thay doi"
           git push
