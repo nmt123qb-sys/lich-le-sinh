@@ -244,7 +244,7 @@
 </div>
 
 <script>
-const MAT_KHAU = "minh1611";
+let MAT_KHAU = ""; // chỉ giữ trong bộ nhớ sau khi mở khóa
 const URL_DOI_CA = "https://script.google.com/macros/s/AKfycbxtLjruqj8vuYRIe5JMYpzO7qfLfV7-lcwNGsNhTd-CNmb6aFZU1Pe86R3YX8Mp7Q7JtQ/exec";
 const OWNER = "nmt123qb-sys", REPO = "lich-le-sinh";
 const API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/";
@@ -295,44 +295,50 @@ function chonTab(ten) {
 }
 
 // ===== Mở khóa =====
-function maHoaToken(t, pw) {
-  let out = "";
-  for (let i = 0; i < t.length; i++) {
-    out += String.fromCharCode(t.charCodeAt(i) ^ pw.charCodeAt(i % pw.length));
-  }
-  return btoa(unescape(encodeURIComponent(out)));
+async function taoKhoa(pw, salt) {
+  const goc = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 310000, hash: "SHA-256" },
+    goc, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-function giaiMaToken(b64, pw) {
-  const raw = decodeURIComponent(escape(atob(b64)));
-  let out = "";
-  for (let i = 0; i < raw.length; i++) {
-    out += String.fromCharCode(raw.charCodeAt(i) ^ pw.charCodeAt(i % pw.length));
-  }
-  return out;
+function sangB64(u8) { return btoa(String.fromCharCode.apply(null, u8)); }
+function tuB64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+async function maHoaToken(t, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ma = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await taoKhoa(pw, salt), new TextEncoder().encode(t));
+  return [salt, iv, new Uint8Array(ma)].map(sangB64).join(".");
+}
+async function giaiMaToken(goi, pw) {
+  const p = goi.split(".").map(tuB64);
+  const ro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: p[1] }, await taoKhoa(pw, p[0]), p[2]);
+  return new TextDecoder().decode(ro);
 }
 
-function moKhoa() {
+async function moKhoa() {
   const pw = $("matkhau").value;
-  if (pw !== MAT_KHAU) {
-    $("msgKhoa").textContent = "Sai mật khẩu.";
-    $("matkhau").select();
-    return;
-  }
-  const luu = localStorage.getItem("gh_token_enc");
-  if (luu) {
-    try { TOKEN = giaiMaToken(luu, pw); } catch (e) { localStorage.removeItem("gh_token_enc"); TOKEN = ""; }
-  }
-  if (!TOKEN) {
-    const t = $("token").value.trim();
-    if (!t) {
+  const bao = function (t) { $("msgKhoa").textContent = t; };
+  if (!pw) return bao("Nhập mật khẩu.");
+  localStorage.removeItem("gh_token_enc"); // bản mã hóa cũ, không an toàn
+  const luu = localStorage.getItem("gh_token_v2");
+  const moi = $("token").value.trim();
+  if (moi) {
+    const r = await fetch("https://api.github.com/repos/" + OWNER + "/" + REPO,
+      { headers: { Authorization: "Bearer " + moi } });
+    if (!r.ok) return bao("Token không hợp lệ.");
+    localStorage.setItem("gh_token_v2", await maHoaToken(moi, pw));
+    TOKEN = moi;
+  } else if (luu) {
+    try { TOKEN = await giaiMaToken(luu, pw); }
+    catch (e) {
       $("khoaToken").classList.remove("an");
-      $("msgKhoa").textContent = "Chưa có token trên máy này. Dán token vào ô bên dưới rồi bấm Mở khóa lần nữa.";
-      return;
+      return bao("Sai mật khẩu. Nếu quên, dán token mới để đặt lại.");
     }
-    TOKEN = t;
-    localStorage.setItem("gh_token_enc", maHoaToken(t, pw));
+  } else {
+    $("khoaToken").classList.remove("an");
+    return bao("Chưa có token trên máy này. Dán token vào ô bên dưới rồi bấm Mở khóa lần nữa.");
   }
-  $("msgKhoa").textContent = "";
+  MAT_KHAU = pw;
+  $("matkhau").value = ""; $("token").value = "";
+  bao("");
   $("khoa").classList.add("an");
   $("khuAdmin").classList.remove("an");
   chonTab(localStorage.getItem('admin_tab') || 'doica');
@@ -406,15 +412,24 @@ async function taiDoiCa() {
   }
 }
 
+async function kiemTraPhanHoi(r) {
+  const text = await r.text();
+  if (!r.ok || /<html/i.test(text)) throw new Error("máy chủ báo lỗi");
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) { return; }
+  if (j && (j.ok === false || j.error || j.loi)) throw new Error(j.error || j.loi || "máy chủ từ chối");
+}
+
 async function xuLyDoiCa(id, action) {
   const nhan = action === "xong" ? "đã xử lý" : "từ chối";
   if (!confirm("Đánh dấu đề nghị này là " + nhan + "?")) return;
   try {
-    await fetch(URL_DOI_CA, {
-      method: "POST", mode: "no-cors",
+    const r = await fetch(URL_DOI_CA, {
+      method: "POST",
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ action: action, id: id, mat_khau: MAT_KHAU })
     });
+    await kiemTraPhanHoi(r);
     setTimeout(taiDoiCa, 1500);
   } catch (e) {
     msg("Lỗi đánh dấu: " + e.message);
@@ -733,9 +748,9 @@ function ptBo(nhom, i, ten) {
   if (k >= 0) arr.splice(k, 1);
   renderPhanTruoc();
 }
-function ptKiemTraTay() {
+async function ptKiemTraTay() {
   if (!ptNgay) return;
-  const ds = kiemTra({ ngay: ptNgay });
+  const ds = kiemTra({ ngay: ptNgay }, await layCnTruoc($("ptNgayDau").value));
   loi(ds.length ? "Lỗi (bot sẽ bỏ lịch này và tự xếp lại nếu không sửa):\n- " + ds.join("\n- ") : "");
   msg(ds.length ? "Lịch phân trước chưa đúng quy tắc." : "Lịch phân trước hợp lệ.");
 }
@@ -888,7 +903,22 @@ async function luuNguoi() {
 }
 
 // ===== Kiểm tra quy tắc, lưu lịch (dùng chung cho tuần hiện tại và phân trước) =====
-function kiemTra(lich) {
+async function docLuuTru() {
+  const r = await fetch(API + "lich_luu_tru.json", { headers: hd(), cache: "no-store" });
+  if (r.status === 404) return { sha: undefined, data: {} };
+  const j = await r.json();
+  if (!r.ok) throw new Error("lich_luu_tru.json: " + j.message);
+  return { sha: j.sha, data: JSON.parse(giaiMa(j.content)) };
+}
+async function layCnTruoc(isoDau) {
+  const d = new Date(isoDau + "T00:00:00");
+  d.setDate(d.getDate() - 7);
+  const k = isoNgay(d);
+  const tuan = (du && du.thu_hai === k) ? du : ((await docLuuTru()).data[k] || hen[k]);
+  const cn = tuan && tuan.ngay && tuan.ngay[6];
+  return cn ? (cn.A || []).concat(cn.B || []) : [];
+}
+function kiemTra(lich, cnTruoc) {
   const ds = [];
   if (!DS) return ["Không đọc được danh sách người"];
   const nhomA = DS.A.map(function (p) { return p.ten; });
@@ -912,6 +942,9 @@ function kiemTra(lich) {
         ds.push(n.thu + ": " + t + " báo bận ngày này");
     });
   });
+  lich.ngay[0].A.concat(lich.ngay[0].B).forEach(function (t) {
+    if ((cnTruoc || []).indexOf(t) >= 0) ds.push(t + " trực cả Chủ nhật tuần trước và Thứ 2 tuần này");
+  });
   for (let i = 0; i < 6; i++) {
     const hom = lich.ngay[i].A.concat(lich.ngay[i].B);
     const mai = lich.ngay[i + 1].A.concat(lich.ngay[i + 1].B);
@@ -921,7 +954,7 @@ function kiemTra(lich) {
   }
   const thu7 = lich.ngay[5].A.concat(lich.ngay[5].B);
   tatCa.forEach(function (p) {
-    if (p.bat_buoc_T7 && !p.tam_nghi && thu7.indexOf(p.ten) < 0)
+    if (p.bat_buoc_T7 && !p.tam_nghi && (p.ngay_ban || []).indexOf("T7") < 0 && thu7.indexOf(p.ten) < 0)
       ds.push(p.ten + " bắt buộc có mặt thứ 7");
   });
   const luot = DS.so_luot;
@@ -936,8 +969,8 @@ function kiemTra(lich) {
   });
   return ds;
 }
-function kiemTraTay() {
-  const ds = kiemTra(du);
+async function kiemTraTay() {
+  const ds = kiemTra(du, await layCnTruoc(du.thu_hai));
   loi(ds.length ? "Lỗi:\n- " + ds.join("\n- ") : "");
   msg(ds.length ? "Lịch chưa đúng quy tắc." : "Lịch hợp lệ, có thể áp dụng.");
 }
@@ -966,7 +999,7 @@ async function apDung() {
   try {
     if (!TOKEN) throw new Error("chưa mở khóa");
     layLuuY();
-    const ds = kiemTra(du);
+    const ds = kiemTra(du, await layCnTruoc(du.thu_hai));
     if (ds.length && !confirm("Lịch có lỗi quy tắc:\n- " + ds.join("\n- ") + "\n\nVẫn áp dụng?")) {
       msg("Chưa áp dụng. Hãy sửa lỗi rồi thử lại.");
       return;
@@ -976,6 +1009,9 @@ async function apDung() {
     du.cap_nhat_boi = "admin";
     shaJson = await ghi("lich.json", JSON.stringify(du, null, 2), shaJson, "Admin: áp dụng lịch thủ công");
     shaCsv = await ghi("lich.csv", taoCSV(du), shaCsv, "Admin: cập nhật CSV");
+    const kho = await docLuuTru();
+    kho.data[du.thu_hai] = { tuan: du.tuan, ngay: du.ngay, cap_nhat_boi: "admin", cap_nhat_luc: du.cap_nhat_luc };
+    await ghi("lich_luu_tru.json", JSON.stringify(kho.data, null, 2), kho.sha, "Admin: luu lich su");
     hienThi();
     msg("Đã áp dụng. Trang chính sẽ tự cập nhật trong khoảng 20 giây.");
     loi(ds.length ? "Lưu ý, lịch này còn vi phạm:\n- " + ds.join("\n- ") : "");
