@@ -400,16 +400,11 @@ function xemToi() {
   if (!ngayTruc.length) { kq.innerHTML = 'Tuần này bạn <b>không có lịch trực</b>.'; return; }
 
   let ketQua = 'Bạn trực: <b>' + ngayTruc.map(esc).join(', ') + '</b>.';
-  const thangNay = parseInt(ngayHomNayIso.slice(5, 7), 10);
-  const ngayNayNum = parseInt(ngayHomNayIso.slice(8, 10), 10);
   let ganNhat = null, soNgayConLai = null;
-  duLieu.ngay.forEach(function (n) {
-    const m = n.thu.match(/\((\d{2})\/(\d{2})\)/);
-    if (!m) return;
+  duLieu.ngay.forEach(function (n, i) {
     if (n.A.concat(n.B).indexOf(ten) < 0) return;
-    const ngayDo = new Date(2026, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
-    const hom = new Date(2026, thangNay - 1, ngayNayNum);
-    const lech = Math.round((ngayDo - hom) / 86400000);
+    const ngayDo = Date.parse(duLieu.thu_hai) + i * 86400000;
+    const lech = Math.round((ngayDo - Date.parse(ngayHomNayIso)) / 86400000);
     if (lech >= 0 && (soNgayConLai === null || lech < soNgayConLai)) { soNgayConLai = lech; ganNhat = n.thu; }
   });
   if (soNgayConLai === 0) ketQua += ' <b>Hôm nay đến lượt bạn.</b>';
@@ -418,6 +413,14 @@ function xemToi() {
 }
 
 // ===== Đề nghị đổi ca =====
+async function kiemTraPhanHoi(r) {
+  const text = await r.text();
+  if (!r.ok || /<html/i.test(text)) throw new Error("máy chủ báo lỗi");
+  let j = null;
+  try { j = JSON.parse(text); } catch (e) { return; }
+  if (j && (j.ok === false || j.error || j.loi)) throw new Error(j.error || j.loi || "máy chủ từ chối");
+}
+
 async function deNghiDoiCa() {
   const nguoi = prompt("Họ và tên của bạn (đúng như trong lịch):");
   if (!nguoi) return;
@@ -427,11 +430,12 @@ async function deNghiDoiCa() {
   if (!voi) return;
   const lyDo = prompt("Lý do (không bắt buộc):") || "";
   try {
-    await fetch(URL_DOI_CA, {
-      method: "POST", mode: "no-cors",
+    const r = await fetch(URL_DOI_CA, {
+      method: "POST",
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ action: "gui", nguoi: nguoi, ngay: ngay, voi: voi, ly_do: lyDo })
     });
+    await kiemTraPhanHoi(r);
     alert("Đã gửi đề nghị đổi ca. Quản trị viên sẽ xem và xử lý.");
   } catch (e) { alert("Chưa gửi được, bạn thử lại sau."); }
 }
