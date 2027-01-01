@@ -166,8 +166,13 @@
     <button class="act" onclick="taiWord()">Tải Word</button>
     <button class="act" onclick="taiAnh()">Tải ảnh</button>
     <button class="act" onclick="deNghiDoiCa()">Đề nghị đổi ca</button>
+    <button class="act" onclick="xinNghi()">Xin nghỉ</button>
   </div>
   <p class="ghichu">Đề nghị đổi ca không cần tài khoản. Quản trị viên sẽ xem và xử lý trên trang admin.</p>
+  <div class="card" id="nghi-wrap" style="display:none">
+    <strong>Đơn xin nghỉ</strong>
+    <div id="dsNghi"></div>
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -439,6 +444,51 @@ async function deNghiDoiCa() {
     alert("Đã gửi đề nghị đổi ca. Quản trị viên sẽ xem và xử lý.");
   } catch (e) { alert("Chưa gửi được, bạn thử lại sau."); }
 }
+
+// ===== Xin nghỉ =====
+async function xinNghi() {
+  const nguoi = (prompt("Họ và tên của bạn (đúng như trong lịch):") || "").trim();
+  if (!nguoi) return;
+  const s = (prompt("Ngày xin nghỉ (ngày/tháng/năm, ví dụ 06/01/2027):") || "").trim();
+  if (!s) return;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const d = m && new Date(+m[3], +m[2] - 1, +m[1]);
+  if (!m || d.getDate() !== +m[1] || d.getMonth() !== +m[2] - 1) return alert("Ngày không hợp lệ.");
+  if (d < new Date(new Date().toDateString())) return alert("Ngày này đã qua.");
+  const lyDo = (prompt("Lý do:") || "").trim();
+  if (!lyDo) return alert("Cần ghi lý do để gửi đơn.");
+  const ngay = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+  try {
+    const r = await fetch(URL_DOI_CA, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ action: "gui", nguoi: nguoi, ngay: "Xin nghỉ " + ngay, voi: "NGHỈ " + ngay, ly_do: lyDo })
+    });
+    await kiemTraPhanHoi(r);
+    alert("Đã gửi đơn xin nghỉ. Vui lòng đợi quản trị viên duyệt.");
+    setTimeout(taiDonNghi, 1500);
+  } catch (e) { alert("Chưa gửi được, bạn thử lại sau."); }
+}
+async function taiDonNghi() {
+  try {
+    const rows = await (await fetch(URL_DOI_CA + "?loai=doica&" + Date.now())).json();
+    const homNay = new Date(new Date().toDateString());
+    const ten = { "Chờ xử lý": "Chờ duyệt", "Đã xử lý": "Đã duyệt" };
+    const ds = rows.filter(function (x) {
+      const m = String(x.voi || "").match(/^NGHỈ (\d\d)\/(\d\d)\/(\d{4})$/);
+      return m && new Date(+m[3], +m[2] - 1, +m[1]) >= homNay;
+    }).reverse();
+    const hop = document.getElementById("dsNghi");
+    hop.textContent = "";
+    ds.forEach(function (x) {
+      const dong = document.createElement("div");
+      dong.textContent = x.nguoi + " — " + x.voi.slice(5) + ": " + (ten[x.trang_thai] || x.trang_thai);
+      hop.appendChild(dong);
+    });
+    document.getElementById("nghi-wrap").style.display = ds.length ? "" : "none";
+  } catch (e) { /* không tải được thì ẩn mục này */ }
+}
+taiDonNghi();
 
 // ===== Tải CSV =====
 function taiCSV() {
