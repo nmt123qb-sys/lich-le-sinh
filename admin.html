@@ -376,6 +376,18 @@ function thongKeThu(rows) {
   $("thongKeThu").innerHTML = html || "Chưa có dữ liệu.";
 }
 
+function laDonNghi(x) { return String(x.voi || "").indexOf("NGHỈ ") === 0; }
+// Các ngày (0-6) một người được duyệt nghỉ trong tuần bắt đầu từ isoDau
+function ngayNghi(ten, isoDau) {
+  const kq = [];
+  DS_DON.forEach(function (x) {
+    if (!laDonNghi(x) || x.trang_thai !== "Đã xử lý" || String(x.nguoi).trim() !== ten) return;
+    const p = x.voi.slice(5).split("/");
+    const d = Math.round((Date.parse(p[2] + "-" + p[1] + "-" + p[0]) - Date.parse(isoDau)) / 86400000);
+    if (d >= 0 && d < 7 && kq.indexOf(d) < 0) kq.push(d);
+  });
+  return kq;
+}
 async function taiDoiCa() {
   try {
     const rows = await (await fetch(URL_DOI_CA + "?loai=doica&" + Date.now())).json();
@@ -386,13 +398,18 @@ async function taiDoiCa() {
       return;
     }
     DS_DON = rows.slice().reverse();
-    thongKeThu(rows);
+    thongKeThu(rows.filter(function (x) { return !laDonNghi(x); }));
     const mau = function (s) { return s === "Chờ xử lý" ? "var(--danger)" : s === "Đã xử lý" ? "var(--ok)" : "var(--sub)"; };
     let html = "<table><thead><tr><th>Thời gian</th><th>Người đề nghị</th><th>Ngày</th><th>Đổi với</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>";
     DS_DON.forEach(function (x, i) {
       const thoiGian = new Date(x.thoi_gian).toLocaleString("vi-VN", { timeZone: TZ });
+      const nghi = laDonNghi(x);
+      const nhanTT = !nghi ? x.trang_thai : x.trang_thai === "Chờ xử lý" ? "Chờ duyệt" : x.trang_thai === "Đã xử lý" ? "Đã duyệt" : x.trang_thai;
       const nut = x.trang_thai === "Chờ xử lý"
-        ? '<button onclick="goiYDon(' + i + ')">Gợi ý thay</button>' +
+        ? nghi
+          ? '<button onclick="xuLyDoiCa(\'' + esc(x.id) + '\',\'xong\')">Duyệt nghỉ</button>' +
+            '<button class="nguy" onclick="xuLyDoiCa(\'' + esc(x.id) + '\',\'tu_choi\')">Từ chối</button>'
+          : '<button onclick="goiYDon(' + i + ')">Gợi ý thay</button>' +
           '<button onclick="xuLyDoiCa(\'' + esc(x.id) + '\',\'xong\')">Đã xử lý</button>' +
           '<button class="nguy" onclick="xuLyDoiCa(\'' + esc(x.id) + '\',\'tu_choi\')">Từ chối</button>'
         : "";
@@ -402,7 +419,7 @@ async function taiDoiCa() {
         "<td>" + esc(x.ngay) + "</td>" +
         "<td>" + esc(x.voi) + "</td>" +
         "<td>" + esc(x.ly_do) + "</td>" +
-        '<td style="color:' + mau(x.trang_thai) + ';font-weight:700">' + esc(x.trang_thai) + "</td>" +
+        '<td style="color:' + mau(x.trang_thai) + ';font-weight:700">' + esc(nhanTT) + "</td>" +
         "<td>" + nut + "</td></tr>";
     });
     html += "</tbody></table>";
@@ -421,7 +438,7 @@ async function kiemTraPhanHoi(r) {
 }
 
 async function xuLyDoiCa(id, action) {
-  const nhan = action === "xong" ? "đã xử lý" : "từ chối";
+  const nhan = action === "xong" ? "đã duyệt / đã xử lý" : "từ chối";
   if (!confirm("Đánh dấu đề nghị này là " + nhan + "?")) return;
   try {
     const r = await fetch(URL_DOI_CA, {
@@ -454,6 +471,7 @@ function nhomCua(d, ten) {
   return null;
 }
 function hopLe(p, d, cu, dem, g) {
+  if (ngayNghi(p.ten, du.thu_hai).indexOf(d) >= 0) return false;
   if (p.tam_nghi || p.ten === cu) return false;
   if (dangTruc(d, p.ten)) return false;
   if (dangTruc(d - 1, p.ten) || dangTruc(d + 1, p.ten)) return false;
@@ -750,7 +768,7 @@ function ptBo(nhom, i, ten) {
 }
 async function ptKiemTraTay() {
   if (!ptNgay) return;
-  const ds = kiemTra({ ngay: ptNgay }, await layCnTruoc($("ptNgayDau").value));
+  const ds = kiemTra({ ngay: ptNgay }, await layCnTruoc($("ptNgayDau").value), $("ptNgayDau").value);
   loi(ds.length ? "Lỗi (bot sẽ bỏ lịch này và tự xếp lại nếu không sửa):\n- " + ds.join("\n- ") : "");
   msg(ds.length ? "Lịch phân trước chưa đúng quy tắc." : "Lịch phân trước hợp lệ.");
 }
@@ -918,7 +936,7 @@ async function layCnTruoc(isoDau) {
   const cn = tuan && tuan.ngay && tuan.ngay[6];
   return cn ? (cn.A || []).concat(cn.B || []) : [];
 }
-function kiemTra(lich, cnTruoc) {
+function kiemTra(lich, cnTruoc, isoDau) {
   const ds = [];
   if (!DS) return ["Không đọc được danh sách người"];
   const nhomA = DS.A.map(function (p) { return p.ten; });
@@ -940,6 +958,7 @@ function kiemTra(lich, cnTruoc) {
         ds.push(n.thu + ": " + t + " không được giúp ngày này");
       if ((p.ngay_ban || []).indexOf(MA[i]) >= 0)
         ds.push(n.thu + ": " + t + " báo bận ngày này");
+      if (ngayNghi(t, isoDau).indexOf(i) >= 0) ds.push(n.thu + ": " + t + " đã được duyệt nghỉ");
     });
   });
   lich.ngay[0].A.concat(lich.ngay[0].B).forEach(function (t) {
@@ -963,14 +982,14 @@ function kiemTra(lich, cnTruoc) {
     pair[1].forEach(function (p) {
       if (p.tam_nghi) return;
       const c = dem[p.ten] || 0;
-      if (c < luot[g].min || c > luot[g].max)
+      if (c < luot[g].min - ngayNghi(p.ten, isoDau).length || c > luot[g].max)
         ds.push(p.ten + " (" + g + "): " + c + " lượt, cần từ " + luot[g].min + " đến " + luot[g].max);
     });
   });
   return ds;
 }
 async function kiemTraTay() {
-  const ds = kiemTra(du, await layCnTruoc(du.thu_hai));
+  const ds = kiemTra(du, await layCnTruoc(du.thu_hai), du.thu_hai);
   loi(ds.length ? "Lỗi:\n- " + ds.join("\n- ") : "");
   msg(ds.length ? "Lịch chưa đúng quy tắc." : "Lịch hợp lệ, có thể áp dụng.");
 }
@@ -999,7 +1018,7 @@ async function apDung() {
   try {
     if (!TOKEN) throw new Error("chưa mở khóa");
     layLuuY();
-    const ds = kiemTra(du, await layCnTruoc(du.thu_hai));
+    const ds = kiemTra(du, await layCnTruoc(du.thu_hai), du.thu_hai);
     if (ds.length && !confirm("Lịch có lỗi quy tắc:\n- " + ds.join("\n- ") + "\n\nVẫn áp dụng?")) {
       msg("Chưa áp dụng. Hãy sửa lỗi rồi thử lại.");
       return;
