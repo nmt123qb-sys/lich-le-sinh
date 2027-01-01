@@ -1,0 +1,73 @@
+{
+  "2027-01-04": {
+    "tuan": "Tuần từ 04/01/2027 đến 10/01/2027",
+    "ngay": [
+      {
+        "thu": "Thứ 2 (04/01)",
+        "A": [
+          "Cao Ngọc Duy",
+          "Phạm Tiến Sĩ"
+        ],
+        "B": []
+      },
+      {
+        "thu": "Thứ 3 (05/01)",
+        "A": [
+          "Nguyễn Minh Triều",
+          "Đinh Đức Tài"
+        ],
+        "B": []
+      },
+      {
+        "thu": "Thứ 4 (06/01)",
+        "A": [
+          "Mai Trọng Tấn"
+        ],
+        "B": [
+          "Nguyễn Việt Anh"
+        ]
+      },
+      {
+        "thu": "Thứ 5 (07/01)",
+        "A": [
+          "Cao Ngọc Duy",
+          "Nguyễn Minh Triều"
+        ],
+        "B": []
+      },
+      {
+        "thu": "Thứ 6 (08/01)",
+        "A": [
+          "Mai Trọng Tấn"
+        ],
+        "B": [
+          "Phạm Gia Huy"
+        ]
+      },
+      {
+        "thu": "Thứ 7 (09/01)",
+        "A": [
+          "Nguyễn Minh Triều",
+          "Cao Ngọc Duy"
+        ],
+        "B": [
+          "Nguyễn Việt Anh",
+          "Cao Lưu Tuấn Anh"
+        ]
+      },
+      {
+        "thu": "Chủ nhật (10/01)",
+        "A": [
+          "Đinh Đức Tài",
+          "Phạm Tiến Sĩ"
+        ],
+        "B": [
+          "Trương Thành Đạt",
+          "Phạm Gia Huy"
+        ]
+      }
+    ],
+    "cap_nhat_boi": "bot",
+    "cap_nhat_luc": "2027-01-01T14:39:02.511445+07:00"
+  }
+}

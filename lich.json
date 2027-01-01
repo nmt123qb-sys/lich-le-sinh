@@ -1,28 +1,28 @@
 {
-  "tuan": "Tuần từ 21/12/2026 đến 27/12/2026",
-  "thu_hai": "2026-12-21",
-  "thu_cong": true,
+  "tuan": "Tuần từ 04/01/2027 đến 10/01/2027",
+  "thu_hai": "2027-01-04",
+  "thu_cong": false,
+  "cap_nhat_luc": "2027-01-01T14:39:02.511445+07:00",
+  "cap_nhat_boi": "bot",
   "ngay": [
     {
-      "thu": "Thứ 2 (21/12)",
+      "thu": "Thứ 2 (04/01)",
       "A": [
-        "Mai Trọng Tấn"
+        "Cao Ngọc Duy",
+        "Phạm Tiến Sĩ"
       ],
-      "B": [
-        "Cao Lưu Tuấn Anh"
-      ]
+      "B": []
     },
     {
-      "thu": "Thứ 3 (22/12)",
+      "thu": "Thứ 3 (05/01)",
       "A": [
-        "Cao Ngọc Duy"
+        "Nguyễn Minh Triều",
+        "Đinh Đức Tài"
       ],
-      "B": [
-        "Phạm Gia Huy"
-      ]
+      "B": []
     },
     {
-      "thu": "Thứ 4 (23/12)",
+      "thu": "Thứ 4 (06/01)",
       "A": [
         "Mai Trọng Tấn"
       ],
@@ -31,47 +31,44 @@
       ]
     },
     {
-      "thu": "Thứ 5 (24/12)",
-      "A": [
-        "Đinh Đức Tài"
-      ],
-      "B": [
-        "Trương Thành Đạt"
-      ]
-    },
-    {
-      "thu": "Thứ 6 (25/12)",
-      "A": [
-        "Phạm Tiến Sĩ"
-      ],
-      "B": [
-        "Cao Lưu Tuấn Anh"
-      ]
-    },
-    {
-      "thu": "Thứ 7 (26/12)",
+      "thu": "Thứ 5 (07/01)",
       "A": [
         "Cao Ngọc Duy",
         "Nguyễn Minh Triều"
       ],
-      "B": [
-        "Trương Thành Đạt",
-        "Nguyễn Việt Anh"
-      ]
+      "B": []
     },
     {
-      "thu": "Chủ nhật (27/12)",
+      "thu": "Thứ 6 (08/01)",
       "A": [
-        "Đinh Đức Tài",
-        "Phạm Tiến Sĩ",
         "Mai Trọng Tấn"
       ],
       "B": [
         "Phạm Gia Huy"
       ]
+    },
+    {
+      "thu": "Thứ 7 (09/01)",
+      "A": [
+        "Nguyễn Minh Triều",
+        "Cao Ngọc Duy"
+      ],
+      "B": [
+        "Nguyễn Việt Anh",
+        "Cao Lưu Tuấn Anh"
+      ]
+    },
+    {
+      "thu": "Chủ nhật (10/01)",
+      "A": [
+        "Đinh Đức Tài",
+        "Phạm Tiến Sĩ"
+      ],
+      "B": [
+        "Trương Thành Đạt",
+        "Phạm Gia Huy"
+      ]
     }
   ],
-  "cap_nhat_luc": "2026-12-29T10:33:41.216Z",
-  "cap_nhat_boi": "admin",
   "chu_de": "tet"
 }
