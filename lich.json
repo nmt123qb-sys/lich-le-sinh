@@ -1,25 +1,25 @@
 {
   "tuan": "Tuần từ 04/01/2027 đến 10/01/2027",
   "thu_hai": "2027-01-04",
-  "thu_cong": false,
-  "cap_nhat_luc": "2027-01-01T14:41:30.815663+07:00",
-  "cap_nhat_boi": "bot",
+  "thu_cong": true,
+  "cap_nhat_luc": "2027-01-01T07:57:03.624Z",
+  "cap_nhat_boi": "admin",
   "ngay": [
     {
       "thu": "Thứ 2 (04/01)",
       "A": [
-        "Cao Ngọc Duy",
-        "Phạm Tiến Sĩ"
+        "Mai Trọng Tấn"
       ],
       "B": []
     },
     {
       "thu": "Thứ 3 (05/01)",
       "A": [
-        "Nguyễn Minh Triều",
-        "Đinh Đức Tài"
+        "Cao Ngọc Duy"
       ],
-      "B": []
+      "B": [
+        "Phạm Gia Huy"
+      ]
     },
     {
       "thu": "Thứ 4 (06/01)",
@@ -33,18 +33,19 @@
     {
       "thu": "Thứ 5 (07/01)",
       "A": [
-        "Cao Ngọc Duy",
-        "Nguyễn Minh Triều"
+        "Đinh Đức Tài"
       ],
-      "B": []
+      "B": [
+        "Trương Thành Đạt"
+      ]
     },
     {
       "thu": "Thứ 6 (08/01)",
       "A": [
-        "Mai Trọng Tấn"
+        "Phạm Tiến Sĩ"
       ],
       "B": [
-        "Phạm Gia Huy"
+        "Cao Lưu Tuấn Anh"
       ]
     },
     {
@@ -55,17 +56,17 @@
       ],
       "B": [
         "Nguyễn Việt Anh",
-        "Cao Lưu Tuấn Anh"
+        "Trương Thành Đạt"
       ]
     },
     {
       "thu": "Chủ nhật (10/01)",
       "A": [
+        "Phạm Tiến Sĩ",
         "Đinh Đức Tài",
-        "Phạm Tiến Sĩ"
+        "Mai Trọng Tấn"
       ],
       "B": [
-        "Trương Thành Đạt",
         "Phạm Gia Huy"
       ]
     }
